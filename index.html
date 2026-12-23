@@ -540,20 +540,36 @@ function giveEnemy(e, it) {
   e.handR.add(it.mesh); it.mesh.position.set(0, -0.02, 0); it.mesh.rotation.set(-Math.PI / 2, 0, 0); e.weapon = it; e.aimT = 0; e.cd = 0.4;
 }
 // un objet vole vers le joueur (arme lâchée, vitrine brisée) : il peut l'attraper au vol, il ne peut pas se déplacer
+// durée de l'arc le plus haut (≤ 1,1 s) qui va de A à T sans toucher le décor ; 0 si aucun
+function arcTime(A, T) {
+  const d = Math.hypot(T.x - A.x, T.z - A.z);
+  for (let f = Math.min(1.1, 0.35 + d * 0.16); f >= 0.3; f -= 0.08) {
+    let ok = true; const vx = (T.x - A.x) / f, vz = (T.z - A.z) / f, vy = (T.y - A.y) / f + 0.5 * 9.8 * f;
+    const N = Math.max(14, Math.ceil(Math.hypot(d, T.y - A.y) * 1.6 / 0.15)); // un point tous les ~15 cm de trajectoire
+    for (let k = 1; k < N && ok; k++) { const t = f * k / N; const px = A.x + vx * t, py = A.y + vy * t - 4.9 * t * t, pz = A.z + vz * t;
+      if (k < N - 1 && groundAt(px, pz, py + 0.3) > py - 0.04) { ok = false; break; } // sol surélevé (estrade, trottoir, marche) sur le trajet
+      for (const c of colliders) if (px > c.min.x - 0.06 && px < c.max.x + 0.06 && py > c.min.y - 0.06 && py < c.max.y + 0.06 && pz > c.min.z - 0.06 && pz < c.max.z + 0.06) { ok = false; break; } }
+    if (ok) return f;
+  }
+  return 0;
+}
 function tossToPlayer(it) {
   const head = playerHead(); it.mesh.getWorldPosition(t5);
   if (Math.hypot(head.x - t5.x, head.z - t5.z) < 15) {
     camera.getWorldDirection(t6); t6.y = 0; t6.normalize();
     const T = t4.set(head.x + t6.x * 0.55 - t6.z * rand(-0.3, 0.3), head.y - 0.45, head.z + t6.z * 0.55 + t6.x * rand(-0.3, 0.3));
-    if (DIFF().floor && it.D.gun && mode !== 'endless') { T.y = groundAt(T.x, T.z, 0.5) + 0.025; it.toFloor = true; }
-    // on cherche l'arc le plus haut qui ne touche pas le décor (sinon une passe plus tendue)
-    const d = Math.hypot(T.x - t5.x, T.z - t5.z); let ft = 0, best = Math.min(1.1, 0.35 + d * 0.16);
-    for (let f = best; f >= 0.3; f -= 0.08) {
-      let ok = true; const vx = (T.x - t5.x) / f, vz = (T.z - t5.z) / f, vy = (T.y - t5.y) / f + 0.5 * 9.8 * f;
-      for (let k = 1; k < 14 && ok; k++) { const t = f * k / 14; const px = t5.x + vx * t, py = t5.y + vy * t - 4.9 * t * t, pz = t5.z + vz * t;
-        for (const c of colliders) if (px > c.min.x - 0.06 && px < c.max.x + 0.06 && py > c.min.y - 0.06 && py < c.max.y + 0.06 && pz > c.min.z - 0.06 && pz < c.max.z + 0.06) { ok = false; break; } }
-      if (ok) { ft = f; break; }
-    }
+    let ft = 0;
+    if (DIFF().floor && it.D.gun && mode !== 'endless') {
+      // Difficile : un endroit du sol libre devant toi, atteignable par un arc qui ne touche pas le décor
+      spot: for (const ang of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6]) for (const r of [0.55, 0.45, 0.7]) {
+        const c = Math.cos(ang), sn = Math.sin(ang), dx = t6.x * c - t6.z * sn, dz = t6.z * c + t6.x * sn;
+        const x = head.x + dx * r, z = head.z + dz * r, gy = groundAt(x, z, 0.5);
+        if (gy > 0.2 || colliders.some(k => k.max.y > gy + 0.02 && k.min.y < gy + 0.6 && x > k.min.x - 0.12 && x < k.max.x + 0.12 && z > k.min.z - 0.12 && z < k.max.z + 0.12)) continue;
+        const f = arcTime(t5, new V3(x, gy + 0.025, z)); if (!f) continue;
+        T.set(x, gy + 0.025, z); ft = f; it.toFloor = true; break spot;
+      }
+      if (!ft) ft = arcTime(t5, T); // aucun endroit libre au sol : elle flotte à portée de main, comme en Normal
+    } else ft = arcTime(t5, T);
     if (!ft) ft = 0.3;
     it.vel.set((T.x - t5.x) / ft, (T.y - t5.y) / ft + 0.5 * 9.8 * ft, (T.z - t5.z) / ft);
     it.toPlayer = T.clone(); // elle s'arrêtera en flottant à portée de main
