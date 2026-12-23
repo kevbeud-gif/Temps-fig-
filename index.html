@@ -906,8 +906,9 @@ function holdPose(it) {
     m.rotation.x = -(Math.PI / 2 + G.rake);
     if (G.pre) m.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(G.pre[0], G.pre[1], G.pre[2], 'ZYX')));
     m.updateMatrix(); m.position.copy(new V3(...G.c).applyQuaternion(m.quaternion).negate());
-  } else if (it.type === 'katana') { m.rotation.x = -KATANA_FWD; m.updateMatrix(); m.position.copy(new V3(0, 0, 0.06).applyQuaternion(m.quaternion).negate()); } // poing au milieu de la poignée, garde au-dessus
+  } else if (it.type === 'katana') { m.rotation.x = -KATANA_FWD; m.updateMatrix(); m.position.copy(new V3(0, 0, -0.03).applyQuaternion(m.quaternion).negate()); } // poing juste sous la garde
   else m.position.set(0, -0.03, 0);
+  it.gripBase = m.position.clone(); // point de prise au centre du repère ; recalé sur le creux réel de la main à chaque image (fitGrip)
 }
 function grabItem(h, best) {
   if (best.D.portal) { takePortal(); return; }
@@ -1040,6 +1041,14 @@ function avatarHands() {
   if (window.__FAKEVR) return window.__FAKEVR.hands.map(f => ({ side: f.side, pos: new V3().fromArray(f.pos), q: new THREE.Quaternion().fromArray(f.quat), f: f.f || [0, 0, 0, 0], th: f.th || 0 }));
   return hands.filter(h => h.src && h.c).map(h => ({ side: h.side, pos: h.rayEq.getWorldPosition(new V3()), q: h.rayEq.getWorldQuaternion(new THREE.Quaternion()), f: h.fc || [0, 0, 0, 0], th: h.thc || 0 }));
 }
+// l'objet tenu est recalé pour que son point de prise soit exactement au creux du poing (doigts majeur, annulaire, auriculaire)
+function fitGrip(h, sd) {
+  const it = h.held; if (!it.gripBase || !AV || !(it.D.gun || it.type === 'katana')) return; const by = AV.by; // bouteille et objets : réglés à part by[sd + '_Hand'].updateMatrixWorld(true);
+  const C = new V3();
+  for (const f of [2, 3, 4]) { C.add(by[sd + '_Finger' + f].getWorldPosition(_av1)); const tip = by[sd + '_Finger' + f + '2'] || by[sd + '_Finger' + f + '1']; if (tip) C.add(tip.getWorldPosition(_av1)); }
+  C.multiplyScalar(1 / 6); h.hold.updateMatrixWorld(true); h.hold.worldToLocal(C);
+  it.mesh.position.copy(it.gripBase).add(C);
+}
 function updateAvatar(dt, show) {
   if (!show) { if (AV) AV.g.visible = false; return; }
   if (!AV) { AV = makeAvatar(); if (!AV) return; }
@@ -1069,6 +1078,7 @@ function updateAvatar(dt, show) {
     S.hd.parent.updateMatrixWorld(true); S.hd.position.copy(S.hd.parent.worldToLocal(wrist.clone())); S.hd.updateMatrixWorld(true);
     // doigts : index, majeur, annulaire, auriculaire suivent la gâchette et la poignée ; pouce à part
     S.fingers.forEach((segs, fi) => { const c = fi === 0 ? H.th * 0.8 : (H.f[fi - 1] || 0); segs.forEach((F, k) => { F.b.quaternion.copy(F.rest).multiply(_aq.setFromAxisAngle(F.ax, c * (fi === 0 ? [-1.2, -0.72, -0.48][k] : [0.85, 1.05, 0.75][k]))); }); });
+    { const hh = hands.find(x => x.side === H.side && x.held); if (hh) fitGrip(hh, sd); }
   }
   for (const sd of ['L', 'R']) if (!A.sides[sd].on) { const S = A.sides[sd]; // manette absente : bras le long du corps
     const sh = S.ua.getWorldPosition(new V3()); ik2(S.ua, S.fa, S.hd, S.l1 * s, S.l2 * s, sh.clone().add(new V3(0, -(S.l1 + S.l2) * s * 0.95, 0)).addScaledVector(_rt, (sd === 'L' ? -1 : 1) * 0.08), _fw.clone().negate()); }
@@ -1204,12 +1214,12 @@ let uiPage = 'home', uiSel = 0, uiMsg = '', uiStack = [], uiOpen = false, xrOK =
 const STARS = n => '★'.repeat(n) + '☆'.repeat(3 - n);
 const TURN_L = { c15: 'CRANS 15°', c30: 'CRANS 30°', c45: 'CRANS 45°', smooth: 'CONTINUE', off: 'DÉSACTIVÉE' };
 const cyc = (arr, v) => arr[(arr.indexOf(v) + 1) % arr.length];
-function lvlStars(i) { let s = 0; LEVELS[i].scenes.forEach((_, j) => s += (progress.st && progress.st[i + '-' + j]) || 0); return s; }
+function lvlStars(i) { let s = 0; LEVELS[i].scenes.forEach((_, j) => s += progress.stars[SID(i, j)] || 0); return s; }
 function totalStars() { let s = 0, m = 0; LEVELS.forEach((l, i) => { s += lvlStars(i); m += l.scenes.length * 3; }); return [s, m]; }
 function rankOf(r, deaths = 0) { return r >= 0.9 && deaths <= 4 ? 'S' : r >= 0.72 ? 'A' : r >= 0.5 ? 'B' : 'C'; }
-function unlocked(i) { return i === 0 || !!progress['L' + (i - 1)] || !!progress['L' + i]; }
+function unlocked(i) { return i === 0 || isDone(i - 1) || isDone(i); }
 function fmtT(t) { return t.toFixed(1) + ' s'; }
-function nextLevel() { for (let i = 0; i < LEVELS.length; i++) if (!progress['L' + i]) return i; return 0; }
+function nextLevel() { for (let i = 0; i < LEVELS.length; i++) if (!isDone(i)) return i; return 0; }
 // crédits : une ligne par contribution
 const CREDITS1 = [
   { h: 'CRÉATION', list: [['Game design & développement', 'Beud Entertainment']] },
@@ -1243,7 +1253,7 @@ function controlsList() {
 function uiModel() {
   const P = uiPage, back = { label: 'RETOUR', act: uiBack };
   if (P === 'home') {
-    const any = LEVELS.some((_, i) => progress['L' + i]), n = nextLevel();
+    const any = LEVELS.some((_, i) => isDone(i)), n = nextLevel();
     const it = [];
     it.push({ label: any ? 'CONTINUER' : 'JOUER', val: any ? `NIVEAU ${n + 1} · ${LEVELS[n].name}` : '', acc: true, act: () => startStory(n, !any || n === 0) });
     it.push({ label: 'NIVEAUX', val: (() => { const [a, m] = totalStars(); return `★ ${a}/${m}`; })(), act: () => uiGo('levels') });
@@ -2539,6 +2549,18 @@ const ENDLESS_SPAWNS = [PK_NW, PK_NE, PK_W, PK_E];
 let state = 'menu', mode = 'story', curIdx = 0, sceneIdx = 0, curLevel = null, queue = [], spawnT = 0, maxAlive = 3, gameTime = 0, kills = 0, stateT = 0, levelT = 0, portal = null;
 let progress = {}; try { progress = JSON.parse(localStorage.getItem('tfige') || '{}'); } catch (e) { }
 if (!progress.st) progress.st = {};
+// Sauvegarde rangée par NOM de niveau et de scène (pas par numéro) : ajouter, retirer ou déplacer un niveau
+// ne décale jamais la progression. Pour renommer un niveau ou une scène, lui donner id: 'ancien nom'.
+const LID = (i) => LEVELS[i].id || LEVELS[i].name;
+const SID = (i, j) => LID(i) + '|' + (LEVELS[i].scenes[j].id || LEVELS[i].scenes[j].title);
+if (progress.v !== 2) { // ancienne sauvegarde (par numéro) : copie de secours, puis conversion ; les anciennes clés sont gardées
+  try { if (localStorage.getItem('tfige') && !localStorage.getItem('tfige_secours_v1')) localStorage.setItem('tfige_secours_v1', localStorage.getItem('tfige')); } catch (e) { }
+  progress.done = progress.done || {}; progress.stars = progress.stars || {};
+  LEVELS.forEach((L, i) => { if (progress['L' + i]) progress.done[LID(i)] = 1; L.scenes.forEach((_, j) => { const n = progress.st[i + '-' + j]; if (n) progress.stars[SID(i, j)] = Math.max(n, progress.stars[SID(i, j)] || 0); }); });
+  progress.v = 2; try { localStorage.setItem('tfige', JSON.stringify(progress)); } catch (e) { }
+}
+progress.done = progress.done || {}; progress.stars = progress.stars || {};
+const isDone = (i) => !!progress.done[LID(i)];
 // statistiques : par scène (stats), par niveau (lvlStats) et pour toute la campagne (run)
 const stats = { shots: 0, hits: 0, reflect: 0, blocks: 0, ff: 0 };
 let lvlStats = { deaths: 0, scenes: [] }, run = null;
@@ -2736,9 +2758,9 @@ function sceneStars() {
 }
 function spawnPortal() {
   play('portal', 0.6);
-  const st = sceneStars(), key = curIdx + '-' + sceneIdx;
+  const st = sceneStars(), key = SID(curIdx, sceneIdx);
   lvlStats.scenes[sceneIdx] = { title: curLevel.title || '', stars: st, shots: stats.shots, hits: stats.hits, time: gameTime };
-  if ((progress.st[key] || 0) < st) { progress.st[key] = st; saveProgress(); }
+  if ((progress.stars[key] || 0) < st) { progress.stars[key] = st; saveProgress(); }
   showToast('SCÈNE NETTOYÉE', STARS(st));
   const head = playerHead(); camera.getWorldDirection(t1); t1.y = 0; if (t1.lengthSq() < 1e-4) t1.set(0, 0, -1); t1.normalize();
   const x = head.x + t1.x * 0.5, z = head.z + t1.z * 0.5, y = Math.max(0.9, head.y - 0.4);
@@ -2751,7 +2773,7 @@ function takePortal() {
 }
 function levelClear() {
   state = 'clear'; stateT = 0; sfxClear(); $('hint').style.display = 'none';
-  progress['L' + curIdx] = 1; saveProgress();
+  progress.done[LID(curIdx)] = 1; saveProgress();
   if (run && run.next === curIdx) { const L = lvlStats; run.levels++; run.next++; run.deaths += L.deaths; for (const r of L.scenes) { run.time += r.time; run.shots += r.shots; run.hits += r.hits; } }
   wordSeq = ['TEMPS.', 'FIGÉ.', 'TEMPS.', 'FIGÉ.', 'TEMPS.', 'FIGÉ.']; wordI = -1;
 }
@@ -3139,7 +3161,7 @@ function loop() {
 }
 renderer.setAnimationLoop(loop);
 applySettings(); toMenu();
-if (/debug/.test(location.hash)) window.__dbg = { bot: { aimAssist, killEnemy, reflectBullet, spawnBullet, enemiesLeft, setDiff(d) { settings.diff = d; }, get portal() { return portal; }, get par() { return curLevel && curLevel.par; }, get queue() { return queue; } }, vmShot(P) { uiShow('home'); if (P !== 'home') uiGo(P); drawVRMenu(); return vmCtx.canvas.toDataURL(); }, get targets() { return targets; }, get gaps() { return GAPS; }, get bullets() { return bullets; }, fireP(p, d) { return spawnBullet(new V3(...p), new V3(...d), "p", 24); }, get audio() { return { ac: !!AC, music: musicName, amb: amb && amb.type, loaded: Object.keys(SND).length, rate: music && music.src.playbackRate.value, ly: AC && AC.listener.positionY && AC.listener.positionY.value, mf: musicF && musicF.frequency.value }; }, initAudio() { initAudio(); }, vrHold(type, side) { const F = window.__FAKEVR.hands.find(f => f.side === side); const h = hands[side === 'left' ? 0 : 1]; h.side = side; syncHold(h); rig.updateMatrixWorld(true);
+if (/debug/.test(location.hash)) window.__dbg = { get AV() { return AV; }, hands, bot: { aimAssist, killEnemy, reflectBullet, spawnBullet, enemiesLeft, setDiff(d) { settings.diff = d; }, get portal() { return portal; }, get par() { return curLevel && curLevel.par; }, get queue() { return queue; } }, vmShot(P) { uiShow('home'); if (P !== 'home') uiGo(P); drawVRMenu(); return vmCtx.canvas.toDataURL(); }, get targets() { return targets; }, get gaps() { return GAPS; }, get bullets() { return bullets; }, fireP(p, d) { return spawnBullet(new V3(...p), new V3(...d), "p", 24); }, get audio() { return { ac: !!AC, music: musicName, amb: amb && amb.type, loaded: Object.keys(SND).length, rate: music && music.src.playbackRate.value, ly: AC && AC.listener.positionY && AC.listener.positionY.value, mf: musicF && musicF.frequency.value }; }, initAudio() { initAudio(); }, vrHold(type, side) { const F = window.__FAKEVR.hands.find(f => f.side === side); const h = hands[side === 'left' ? 0 : 1]; h.side = side; syncHold(h); rig.updateMatrixWorld(true);
     const wm = new THREE.Matrix4().compose(new V3().fromArray(F.pos), new THREE.Quaternion().fromArray(F.quat), new V3(1, 1, 1)); h.c.matrixAutoUpdate = false; h.c.matrix.copy(rig.matrixWorld.clone().invert().multiply(wm)); h.c.matrixWorldNeedsUpdate = true; h.c.visible = true;
     const it = addItem(type, F.pos[0], F.pos[1], F.pos[2]); grabItem(h, it); h.c.updateMatrixWorld(true); const a = it.mesh.userData.base.getWorldPosition(new V3()), b = it.mesh.userData.tip.getWorldPosition(new V3()), m = it.mesh.userData.muzzle.getWorldPosition(new V3()); return { base: a.toArray(), tip: b.toArray(), muzzle: m.toArray() }; }, fireHeld(side) { const h = hands[side === 'left' ? 0 : 1]; if (!h || !h.held) return null; const n = bullets.length; h.held.cdT = 0; h.held.ammo = 9; tryFire(h.held, h); const B = bullets.slice(n); const q = h.c.getWorldQuaternion(new THREE.Quaternion()); return { ray: new V3(0, 0, -1).applyQuaternion(q).toArray(), barrel: new V3(0, 0, -1).applyQuaternion(h.held.mesh.getWorldQuaternion(new THREE.Quaternion())).toArray(), b: B.map(x => x.dir.toArray()), o: B.map(x => x.origin.toArray()) }; }, previewRoom(name, v) { mode = 'story'; beginPlay(); lvlStats = { deaths: 0, scenes: [] }; loadScene(0, 0); clearLevel(); queue = []; ROOMS2[name](v); state = 'play'; }, ROOMS2, shotFrom(px, py, pz, tx, ty, tz, w = 900, hh = 900) { const c = new THREE.PerspectiveCamera(45, w / hh, 0.05, 60); c.position.set(px, py, pz); c.lookAt(tx, ty, tz); const sz = renderer.getSize(new THREE.Vector2()); renderer.setSize(w, hh, false); renderer.render(scene, c); const u = renderer.domElement.toDataURL(); renderer.setSize(sz.x, sz.y, false); return u; }, get colliders() { return colliders; }, blocked, LEVELS, get curLevel() { return curLevel; }, get queue() { return queue; }, playerHead, V3, get state() { return state; }, camera, rig, get enemies() { return enemies; }, get items() { return items; }, get deskHeld() { return deskHeld; }, get ts() { return ts; }, get scene() { return sceneIdx; }, get level() { return curIdx; }, killAll() { for (const e of enemies) if (e.alive) killEnemy(e, new V3(0, 0, -1)); queue.length = 0; }, grab() { wantGrab = true; }, throw() { wantThrow = true; }, pause() { openPause(); }, aim(x, y, z) { const h = playerHead(); yaw = Math.atan2(-(x - h.x), -(z - h.z)); pitch = Math.atan2(y - h.y, Math.hypot(x - h.x, z - h.z)); }, click() { mouseL = true; mouseLEdge = true; setTimeout(() => mouseL = false, 60); }, ui: { get page() { return uiPage; }, act: uiAct, model: () => uiModel(), startStory, startEndless }, get stats() { return stats; }, get lvlStats() { return lvlStats; }, BODY, settings, get enemyGeo() { return SOLDIERS && SOLDIERS.map(s => ({ name: s.name, verts: s.geo.attributes.position.count, tris: s.geo.index.count / 3 })); }, takePortal() { takePortal(); }, go(i, si) { mode = 'story'; beginPlay(); lvlStats = { deaths: 0, scenes: [] }; loadScene(i, si); }, get bullets() { return bullets; }, setDiff(d) { settings.diff = d; applySettings(); }, get progress() { return progress; }, vrShot(page) { const o = uiOpen, pg = uiPage; uiOpen = true; uiPage = page || uiPage; drawVRMenu(); uiOpen = o; uiPage = pg; return vmCanvas.toDataURL(); }, wristShot() { wristDirty = true; const v = isVR; state === 'play' && (wrist.visible = true); updateWristForce(); return wCanvas.toDataURL(); }, cardShot() { drawVRCard('NIVEAU 1 · LE BAR · SCÈNE 1/3', curLevel ? curLevel.title : 'TEST', curLevel ? curLevel.hint : '', '#111', 0.1); return vrCanvas.toDataURL(); } };
 </script>
