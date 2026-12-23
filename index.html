@@ -960,7 +960,7 @@ function updateBody(dt, visual) {
   const fd = Math.hypot(BODY.neck.x - BODY.feet.x, BODY.neck.z - BODY.feet.z); // pas : les pieds rattrapent le cou au-delà de 25 cm
   if (fd > 0.25) { const k = Math.min(1, dt * 2.5); BODY.feet.x += (BODY.neck.x - BODY.feet.x) * k * (1 - 0.25 / fd); BODY.feet.z += (BODY.neck.z - BODY.feet.z) * k * (1 - 0.25 / fd); }
   BODY.hips.set(BODY.feet.x + (BODY.neck.x - BODY.feet.x) * 0.4, Math.max(0.3, h.y - 0.78), BODY.feet.z + (BODY.neck.z - BODY.feet.z) * 0.4);
-  updateAvatar(dt, visual && state !== 'replay' && state !== 'menu');
+  updateAvatar(dt, visual && state !== 'replay'); // mêmes gants dans les menus qu'en jeu
   for (const hd of hands) if (hd.mesh) hd.mesh.visible = !AV; // les mains du corps remplacent les mains simplifiées
 }
 // ================= AVATAR DU JOUEUR (VR) : mains seules (le corps n’est plus affiché) =================
