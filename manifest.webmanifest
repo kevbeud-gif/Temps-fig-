@@ -1,7 +1,7 @@
 {
   "name": "TEMPS FIGÉ VR",
   "short_name": "Temps Figé",
-  "description": "Puzzle-shooter VR : le temps n'avance que quand tu bouges. Beud Entertainment.",
+  "description": "Puzzle-shooter VR : le temps n’avance que quand tu bouges.",
   "start_url": "./",
   "display": "fullscreen",
   "background_color": "#f2f3f5",
