@@ -124,8 +124,10 @@ const t1 = new V3(), t2 = new V3(), t3 = new V3(), t4 = new V3(), t5 = new V3(),
 const _q = new THREE.Quaternion();
 
 // ================= RÉGLAGES & DIFFICULTÉ =================
-const SETTINGS_DEF = { diff: 'normal', turn: 'c30', height: 0, markers: true, music: 0.7, sfx: 1 };
+const SETTINGS_DEF = { diff: 'normal', turn: 'c30', height: 0, markers: true, music: 0.7, sfx: 1, grip: {} }; // grip : réglage de la prise par arme [x, y, z] en m
 let settings = { ...SETTINGS_DEF }; try { Object.assign(settings, JSON.parse(localStorage.getItem('tfige_set') || '{}')); } catch (e) { }
+if (!settings.grip || typeof settings.grip !== 'object') settings.grip = {};
+const BUILD = '23/12 18h57'; // remplacé par la date de construction (tools/build.py)
 function saveSettings() { try { localStorage.setItem('tfige_set', JSON.stringify(settings)); } catch (e) { } }
 // bul : vitesse des balles ennemies · aim : temps de visée · laser : ligne de visée visible · traj : trajectoires en pointillés
 // pull : prise à distance (VR) · catchR : rayon de rattrapage au vol · hint : indice affiché d'office
@@ -1048,6 +1050,7 @@ function fitGrip(h, sd) {
   for (const f of [2, 3, 4]) { C.add(by[sd + '_Finger' + f].getWorldPosition(_av1)); const tip = by[sd + '_Finger' + f + '2'] || by[sd + '_Finger' + f + '1']; if (tip) C.add(tip.getWorldPosition(_av1)); }
   C.multiplyScalar(1 / 6); h.hold.updateMatrixWorld(true); h.hold.worldToLocal(C);
   it.mesh.position.copy(it.gripBase).add(C);
+  const g = settings.grip[it.type]; if (g) it.mesh.position.add(_av1.set(g[0] * (sd === 'L' ? -1 : 1), g[1], g[2]));
 }
 function updateAvatar(dt, show) {
   if (!show) { if (AV) AV.g.visible = false; return; }
@@ -1263,7 +1266,7 @@ function uiModel() {
     it.push({ label: 'CRÉDITS', act: () => uiGo('credits') });
     if (isVR) it.push({ label: 'QUITTER LA VR', act: () => { const s = renderer.xr.getSession(); if (s) s.end(); } });
     else if (xrOK) it.push({ label: 'ENTRER EN VR', acc: true, act: enterVR });
-    const sub = `${LEVELS.length} niveaux · ${LEVELS.reduce((n, l) => n + l.scenes.length, 0)} énigmes · réalité virtuelle`, kick = 'PUZZLE-SHOOTER VR · LE TEMPS N\'AVANCE QUE QUAND TU BOUGES';
+    const sub = `${LEVELS.length} niveaux · ${LEVELS.reduce((n, l) => n + l.scenes.length, 0)} énigmes · réalité virtuelle · version ${BUILD}`, kick = 'PUZZLE-SHOOTER VR · LE TEMPS N\'AVANCE QUE QUAND TU BOUGES';
     // hors casque (et hors mode test) : la page ne sert qu'à entrer en VR
     if (!isVR && !DEV) return { kick, title: 'TEMPS<span>/</span>FIGÉ<b class="vr">VR</b>', sub, msg: xrOK ? 'Mets ton casque et appuie sur ENTRER EN VR.' : 'Ce jeu se joue en réalité virtuelle. Ouvre cette page dans le navigateur de ton casque (Meta Quest).', items: [...(xrOK ? [{ label: 'ENTRER EN VR', acc: true, act: enterVR }] : []), { label: 'CRÉDITS', act: () => uiGo('credits') }] };
     return { kick, title: 'TEMPS<span>/</span>FIGÉ<b class="vr">VR</b>', sub, items: it, foot: isVR ? 'vise · gâchette pour valider' : 'mode test · ↑ ↓ · entrée · échap' };
@@ -1297,6 +1300,8 @@ function uiModel() {
     if (mode !== 'endless') it.push({ label: 'RECOMMENCER LA SCÈNE', act: () => { closePause(); restartScene(); } });
     it.push({ label: 'RECOMMENCER LE NIVEAU', act: () => { closePause(); restartLevel(); } });
     if (mode !== 'endless') it.push({ label: 'NIVEAUX', act: () => uiGo('levels') });
+    const gh = hands.find(h => h.held && (h.held.D.gun || h.held.type === 'katana'));
+    if (isVR && gh) it.push({ label: 'RÉGLER LA PRISE', val: gh.held.D.name, act: () => { closePause(); startGripEdit(gh); } });
     it.push({ label: 'RÉGLAGES', act: () => uiGo('settings') }, { label: 'MENU PRINCIPAL', act: () => { closePause(); toMenu(); } });
     if (isVR) it.push({ label: 'QUITTER LA VR', act: () => { closePause(); quitGame(); } });
     return { kick: mode === 'endless' ? 'MODE INFINI' : `NIVEAU ${curIdx + 1} · SCÈNE ${sceneIdx + 1}/${LEVELS[curIdx].scenes.length}`, title: 'PAUSE', small: 1, sub: mode === 'endless' ? `${kills} éclats` : (sc.title || ''), msg: uiMsg, items: it };
@@ -3013,6 +3018,25 @@ function updateHandsVR(dt) {
   }
 }
 function turnBy(d) { const hd = camera.getWorldPosition(t1); t2.copy(rig.position).sub(hd).applyAxisAngle(UP, d); rig.position.copy(hd).add(t2); rig.position.y = rigY(); rig.rotation.y += d; }
+// ----- réglage de la prise (VR) : le temps est figé, les sticks déplacent l'arme dans la main -----
+let gripEdit = null;
+function startGripEdit(h) { gripEdit = { h, type: h.held.type, t: 0 }; vrPanel.position.y = 0.42; gripCard(); }
+function gripCard() {
+  const g = settings.grip[gripEdit.type] || [0, 0, 0], cm = (v) => (v >= 0 ? '+' : '') + Math.round(v * 1000) / 10;
+  drawVRCard('RÉGLER LA PRISE · ' + gripEdit.h.held.D.name, `${cm(g[0])}  ${cm(g[1])}  ${cm(g[2])} cm`, 'Stick gauche : gauche / droite et avant / arrière. Stick droit : haut / bas. A : valider. B : remettre à zéro.', '#111', 99);
+}
+function endGripEdit() { gripEdit = null; vrPanel.position.y = 0; hideBig(); saveSettings(); }
+function gripEditInput(dt, L, R) {
+  const h = gripEdit.h; if (!h.held || h.held.type !== gripEdit.type) { endGripEdit(); return; }
+  const ax = gp => gp ? (gp.axes.length >= 4 ? [gp.axes[2], gp.axes[3]] : [gp.axes[0] || 0, gp.axes[1] || 0]) : [0, 0];
+  const dz = v => Math.abs(v) < 0.2 ? 0 : v;
+  const [lx, ly] = ax(L), [, ry] = ax(R), k = 0.05 * dt; // 5 cm/s
+  const g = settings.grip[gripEdit.type] = (settings.grip[gripEdit.type] || [0, 0, 0]).slice();
+  g[0] = clamp(g[0] + dz(lx) * k, -0.06, 0.06); g[2] = clamp(g[2] + dz(ly) * k, -0.08, 0.08); g[1] = clamp(g[1] - dz(ry) * k, -0.06, 0.06);
+  if (btnEdge(R, 5, 'B')) { delete settings.grip[gripEdit.type]; haptic(0.4, 30, h); }
+  gripEdit.t += dt; if (gripEdit.t > 0.1) { gripEdit.t = 0; gripCard(); }
+  if (btnEdge(R, 4, 'A') || btnEdge(L, 5, 'Y')) { haptic(0.6, 40, h); endGripEdit(); }
+}
 function inputVR(dt) {
   let handMax = 0; vrHi.clear(); updateHandsVR(dt);
   const s = renderer.xr.getSession(); let L = null, R = null;
@@ -3030,7 +3054,7 @@ function inputVR(dt) {
       if (!h.held && !h.pull && !grip && DIFF().pull) { const pi = pointedItem(h); if (pi) vrHi.add(pi); }
       if (grip && !h.grip && !h.held && !h.pull) grabNearest(h);
       if (!grip && h.grip && h.held) releaseHand(h);
-      if (h.held && h.held.D.gun && trig && (!h.trig || h.held.D.auto)) tryFire(h.held, h);
+      if (h.held && h.held.D.gun && trig && (!h.trig || h.held.D.auto) && !gripEdit) tryFire(h.held, h);
       // poing
       h.punchCd -= dt;
       if (!h.held && sp > 2.2 && h.punchCd <= 0) {
@@ -3048,6 +3072,7 @@ function inputVR(dt) {
   }
   if (state === 'play') for (const it of items) setItemHi(it, vrHi.has(it));
   // menu : Y, ou automatiquement au retour du menu système du casque (bouton ☰, réservé par le Quest)
+  if (gripEdit) { if (state !== 'play') endGripEdit(); else { gripEditInput(dt, L, R); return 0; } }
   if (btnEdge(L, 5, 'Y') && (state === 'play' || state === 'dead' || paused)) { if (paused) closePause(); else openPause(); }
   if (paused) { vrMenuInput(dt); return 0; }
   for (const h of hands) h.laser.visible = false;
@@ -3127,7 +3152,7 @@ function loop() {
   resetMotion = false; lastHead.copy(head); lastQ.copy(_q);
   const look = lookAccum / Math.max(dt, 0.001); lookAccum = 0;
   if (fireBurst > 0) fireBurst -= dt;
-  let target = (mode !== 'endless' && DIFF().rest || 0.025) + headSp * 0.9 + Math.min(angSp, 6) * (isVR ? 0.12 : 0.22) + handMax * 0.45 + (isVR ? 0 : Math.min(0.3, look * 0.0002));
+  let target = gripEdit ? 0 : (mode !== 'endless' && DIFF().rest || 0.025) + headSp * 0.9 + Math.min(angSp, 6) * (isVR ? 0.12 : 0.22) + handMax * 0.45 + (isVR ? 0 : Math.min(0.3, look * 0.0002));
   if (fireBurst > 0) target = Math.max(target, 0.9);
   target = clamp(target, 0.025, 1);
   if (state === 'dead' || paused || state === 'menu' || state === 'results') target = 0; if (state === 'replay') target = 1; if (state === 'clear' || state === 'trans') target = 0.06;
@@ -3161,7 +3186,7 @@ function loop() {
 }
 renderer.setAnimationLoop(loop);
 applySettings(); toMenu();
-if (/debug/.test(location.hash)) window.__dbg = { get AV() { return AV; }, hands, bot: { aimAssist, killEnemy, reflectBullet, spawnBullet, enemiesLeft, setDiff(d) { settings.diff = d; }, get portal() { return portal; }, get par() { return curLevel && curLevel.par; }, get queue() { return queue; } }, vmShot(P) { uiShow('home'); if (P !== 'home') uiGo(P); drawVRMenu(); return vmCtx.canvas.toDataURL(); }, get targets() { return targets; }, get gaps() { return GAPS; }, get bullets() { return bullets; }, fireP(p, d) { return spawnBullet(new V3(...p), new V3(...d), "p", 24); }, get audio() { return { ac: !!AC, music: musicName, amb: amb && amb.type, loaded: Object.keys(SND).length, rate: music && music.src.playbackRate.value, ly: AC && AC.listener.positionY && AC.listener.positionY.value, mf: musicF && musicF.frequency.value }; }, initAudio() { initAudio(); }, vrHold(type, side) { const F = window.__FAKEVR.hands.find(f => f.side === side); const h = hands[side === 'left' ? 0 : 1]; h.side = side; syncHold(h); rig.updateMatrixWorld(true);
+if (/debug/.test(location.hash)) window.__dbg = { get AV() { return AV; }, hands, settings, startGripEdit(s) { startGripEdit(hands.find(h => h.side === s)); }, get gripEdit() { return gripEdit; }, bot: { aimAssist, killEnemy, reflectBullet, spawnBullet, enemiesLeft, setDiff(d) { settings.diff = d; }, get portal() { return portal; }, get par() { return curLevel && curLevel.par; }, get queue() { return queue; } }, vmShot(P) { uiShow('home'); if (P !== 'home') uiGo(P); drawVRMenu(); return vmCtx.canvas.toDataURL(); }, get targets() { return targets; }, get gaps() { return GAPS; }, get bullets() { return bullets; }, fireP(p, d) { return spawnBullet(new V3(...p), new V3(...d), "p", 24); }, get audio() { return { ac: !!AC, music: musicName, amb: amb && amb.type, loaded: Object.keys(SND).length, rate: music && music.src.playbackRate.value, ly: AC && AC.listener.positionY && AC.listener.positionY.value, mf: musicF && musicF.frequency.value }; }, initAudio() { initAudio(); }, vrHold(type, side) { const F = window.__FAKEVR.hands.find(f => f.side === side); const h = hands[side === 'left' ? 0 : 1]; h.side = side; syncHold(h); rig.updateMatrixWorld(true);
     const wm = new THREE.Matrix4().compose(new V3().fromArray(F.pos), new THREE.Quaternion().fromArray(F.quat), new V3(1, 1, 1)); h.c.matrixAutoUpdate = false; h.c.matrix.copy(rig.matrixWorld.clone().invert().multiply(wm)); h.c.matrixWorldNeedsUpdate = true; h.c.visible = true;
     const it = addItem(type, F.pos[0], F.pos[1], F.pos[2]); grabItem(h, it); h.c.updateMatrixWorld(true); const a = it.mesh.userData.base.getWorldPosition(new V3()), b = it.mesh.userData.tip.getWorldPosition(new V3()), m = it.mesh.userData.muzzle.getWorldPosition(new V3()); return { base: a.toArray(), tip: b.toArray(), muzzle: m.toArray() }; }, fireHeld(side) { const h = hands[side === 'left' ? 0 : 1]; if (!h || !h.held) return null; const n = bullets.length; h.held.cdT = 0; h.held.ammo = 9; tryFire(h.held, h); const B = bullets.slice(n); const q = h.c.getWorldQuaternion(new THREE.Quaternion()); return { ray: new V3(0, 0, -1).applyQuaternion(q).toArray(), barrel: new V3(0, 0, -1).applyQuaternion(h.held.mesh.getWorldQuaternion(new THREE.Quaternion())).toArray(), b: B.map(x => x.dir.toArray()), o: B.map(x => x.origin.toArray()) }; }, previewRoom(name, v) { mode = 'story'; beginPlay(); lvlStats = { deaths: 0, scenes: [] }; loadScene(0, 0); clearLevel(); queue = []; ROOMS2[name](v); state = 'play'; }, ROOMS2, shotFrom(px, py, pz, tx, ty, tz, w = 900, hh = 900) { const c = new THREE.PerspectiveCamera(45, w / hh, 0.05, 60); c.position.set(px, py, pz); c.lookAt(tx, ty, tz); const sz = renderer.getSize(new THREE.Vector2()); renderer.setSize(w, hh, false); renderer.render(scene, c); const u = renderer.domElement.toDataURL(); renderer.setSize(sz.x, sz.y, false); return u; }, get colliders() { return colliders; }, blocked, LEVELS, get curLevel() { return curLevel; }, get queue() { return queue; }, playerHead, V3, get state() { return state; }, camera, rig, get enemies() { return enemies; }, get items() { return items; }, get deskHeld() { return deskHeld; }, get ts() { return ts; }, get scene() { return sceneIdx; }, get level() { return curIdx; }, killAll() { for (const e of enemies) if (e.alive) killEnemy(e, new V3(0, 0, -1)); queue.length = 0; }, grab() { wantGrab = true; }, throw() { wantThrow = true; }, pause() { openPause(); }, aim(x, y, z) { const h = playerHead(); yaw = Math.atan2(-(x - h.x), -(z - h.z)); pitch = Math.atan2(y - h.y, Math.hypot(x - h.x, z - h.z)); }, click() { mouseL = true; mouseLEdge = true; setTimeout(() => mouseL = false, 60); }, ui: { get page() { return uiPage; }, act: uiAct, model: () => uiModel(), startStory, startEndless }, get stats() { return stats; }, get lvlStats() { return lvlStats; }, BODY, settings, get enemyGeo() { return SOLDIERS && SOLDIERS.map(s => ({ name: s.name, verts: s.geo.attributes.position.count, tris: s.geo.index.count / 3 })); }, takePortal() { takePortal(); }, go(i, si) { mode = 'story'; beginPlay(); lvlStats = { deaths: 0, scenes: [] }; loadScene(i, si); }, get bullets() { return bullets; }, setDiff(d) { settings.diff = d; applySettings(); }, get progress() { return progress; }, vrShot(page) { const o = uiOpen, pg = uiPage; uiOpen = true; uiPage = page || uiPage; drawVRMenu(); uiOpen = o; uiPage = pg; return vmCanvas.toDataURL(); }, wristShot() { wristDirty = true; const v = isVR; state === 'play' && (wrist.visible = true); updateWristForce(); return wCanvas.toDataURL(); }, cardShot() { drawVRCard('NIVEAU 1 · LE BAR · SCÈNE 1/3', curLevel ? curLevel.title : 'TEST', curLevel ? curLevel.hint : '', '#111', 0.1); return vrCanvas.toDataURL(); } };
 </script>
