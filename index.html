@@ -127,7 +127,7 @@ const _q = new THREE.Quaternion();
 const SETTINGS_DEF = { diff: 'normal', turn: 'c30', height: 0, markers: true, music: 0.7, sfx: 1, grip: {} }; // grip : réglage de la prise par arme [x, y, z] en m
 let settings = { ...SETTINGS_DEF }; try { Object.assign(settings, JSON.parse(localStorage.getItem('tfige_set') || '{}')); } catch (e) { }
 if (!settings.grip || typeof settings.grip !== 'object') settings.grip = {};
-const BUILD = '23/12 18h57'; // remplacé par la date de construction (tools/build.py)
+const BUILD = '23/12 19h44'; // remplacé par la date de construction (tools/build.py)
 function saveSettings() { try { localStorage.setItem('tfige_set', JSON.stringify(settings)); } catch (e) { } }
 // bul : vitesse des balles ennemies · aim : temps de visée · laser : ligne de visée visible · traj : trajectoires en pointillés
 // pull : prise à distance (VR) · catchR : rayon de rattrapage au vol · hint : indice affiché d'office
@@ -286,6 +286,7 @@ const ITEM = {
 };
 const IG = {
   barrel: new THREE.CylinderGeometry(0.017, 0.017, 1, 7).rotateX(Math.PI / 2),
+  oval: new THREE.CylinderGeometry(0.5, 0.5, 1, 10), // crosse : section ovale (mise à l'échelle largeur × hauteur × profondeur)
   bottle: new THREE.CylinderGeometry(0.036, 0.036, 0.19, 7).translate(0, 0.095, 0),
   neck: new THREE.CylinderGeometry(0.012, 0.03, 0.09, 7).translate(0, 0.235, 0),
   tray: new THREE.CylinderGeometry(0.075, 0.06, 0.035, 8).translate(0, 0.0175, 0),
@@ -299,12 +300,13 @@ function makeItemMesh(type) {
   const g = new THREE.Group(); const muzzle = new THREE.Object3D(); const tip = new THREE.Object3D(); const base = new THREE.Object3D();
   const B = (w, h, d, x, y, z, rx = 0) => { const m = new THREE.Mesh(boxGeo, M.black); m.scale.set(w, h, d); m.position.set(x, y, z); m.rotation.x = rx; m.castShadow = SHADOWS; g.add(m); return m; };
   const C = (geo, x, y, z, sz = 1) => { const m = new THREE.Mesh(geo, M.black); m.position.set(x, y, z); m.scale.z = sz; m.castShadow = SHADOWS; g.add(m); return m; };
+  const O = (w, h, d, x, y, z, rx = 0) => { const m = new THREE.Mesh(IG.oval, M.black); m.scale.set(w, h, d); m.position.set(x, y, z); m.rotation.x = rx; m.castShadow = SHADOWS; g.add(m); return m; };
   const SG = (x, y, z, w = 0.008, h = 0.012, d = 0.008) => { const m = new THREE.Mesh(boxGeo, M.sight); m.scale.set(w, h, d); m.position.set(x, y, z); g.add(m); };
   switch (type) {
-    case 'pistol': B(0.034, 0.045, 0.2, 0, 0.03, -0.07); B(0.03, 0.11, 0.045, 0, -0.03, 0.005, -0.25); B(0.01, 0.03, 0.05, 0, -0.005, -0.04); muzzle.position.set(0, 0.03, -0.18); SG(0, 0.058, -0.163); SG(-0.011, 0.057, 0.02, 0.006); SG(0.011, 0.057, 0.02, 0.006); break;
-    case 'shotgun': C(IG.barrel, 0, 0.035, -0.33, 0.62); C(IG.barrel, 0, 0.0, -0.3, 0.5); B(0.045, 0.045, 0.17, 0, 0.0, -0.32); B(0.05, 0.07, 0.2, 0, 0.02, -0.02); B(0.035, 0.1, 0.04, 0, -0.04, 0.03, -0.3); B(0.045, 0.09, 0.28, 0, -0.01, 0.2, 0.12); muzzle.position.set(0, 0.035, -0.65); SG(0, 0.062, -0.63, 0.01, 0.01, 0.01); break;
-    case 'uzi': B(0.045, 0.07, 0.25, 0, 0.035, -0.06); B(0.032, 0.14, 0.035, 0, -0.05, 0.0); C(IG.barrel, 0, 0.045, -0.2, 0.06); muzzle.position.set(0, 0.045, -0.23); SG(0, 0.076, -0.17); SG(-0.012, 0.075, 0.05, 0.006); SG(0.012, 0.075, 0.05, 0.006); break;
-    case 'katana': B(0.032, 0.032, 0.25, 0, 0, 0.05); B(0.09, 0.014, 0.09, 0, 0, -0.085); B(0.01, 0.036, 0.86, 0, 0.004, -0.52); base.position.set(0, 0, -0.1); tip.position.set(0, 0, -0.95); break;
+    case 'pistol': B(0.034, 0.045, 0.2, 0, 0.03, -0.07); O(0.03, 0.11, 0.048, 0, -0.03, 0.005, -0.25); B(0.01, 0.03, 0.05, 0, -0.005, -0.04); muzzle.position.set(0, 0.03, -0.18); SG(0, 0.058, -0.163); SG(-0.011, 0.057, 0.02, 0.006); SG(0.011, 0.057, 0.02, 0.006); break;
+    case 'shotgun': C(IG.barrel, 0, 0.035, -0.33, 0.62); C(IG.barrel, 0, 0.0, -0.3, 0.5); B(0.045, 0.045, 0.17, 0, 0.0, -0.32); B(0.05, 0.07, 0.2, 0, 0.02, -0.02); O(0.034, 0.1, 0.046, 0, -0.04, 0.03, -0.3); B(0.045, 0.09, 0.28, 0, -0.01, 0.2, 0.12); muzzle.position.set(0, 0.035, -0.65); SG(0, 0.062, -0.63, 0.01, 0.01, 0.01); break;
+    case 'uzi': B(0.045, 0.07, 0.25, 0, 0.035, -0.06); O(0.034, 0.14, 0.044, 0, -0.05, 0.0); C(IG.barrel, 0, 0.045, -0.2, 0.06); muzzle.position.set(0, 0.045, -0.23); SG(0, 0.076, -0.17); SG(-0.012, 0.075, 0.05, 0.006); SG(0.012, 0.075, 0.05, 0.006); break;
+    case 'katana': O(0.03, 0.25, 0.036, 0, 0, 0.05, Math.PI / 2); B(0.09, 0.014, 0.09, 0, 0, -0.085); B(0.01, 0.036, 0.86, 0, 0.004, -0.52); base.position.set(0, 0, -0.1); tip.position.set(0, 0, -0.95); break;
     case 'bottle': C(IG.bottle, 0, 0, 0); C(IG.neck, 0, 0, 0); break;
     case 'ashtray': C(IG.tray, 0, 0, 0); break;
     case 'brick': B(0.2, 0.06, 0.1, 0, 0, 0); break;
@@ -1043,6 +1045,69 @@ function avatarHands() {
   if (window.__FAKEVR) return window.__FAKEVR.hands.map(f => ({ side: f.side, pos: new V3().fromArray(f.pos), q: new THREE.Quaternion().fromArray(f.quat), f: f.f || [0, 0, 0, 0], th: f.th || 0 }));
   return hands.filter(h => h.src && h.c).map(h => ({ side: h.side, pos: h.rayEq.getWorldPosition(new V3()), q: h.rayEq.getWorldQuaternion(new THREE.Quaternion()), f: h.fc || [0, 0, 0, 0], th: h.thc || 0 }));
 }
+// ----- prise des armes : crosses (repère de l'arme) et doigts qui se posent au contact -----
+// c : centre, tilt : inclinaison autour de x, hw/hd : demi-largeur/demi-profondeur de la section ovale, hh : demi-hauteur ; trig : détente (index)
+const GRIPCOL = {
+  pistol: { c: [0, -0.03, 0.005], tilt: -0.25, hw: 0.015, hd: 0.024, hh: 0.055, trig: [0, -0.006, -0.035] },
+  uzi: { c: [0, -0.05, 0], tilt: 0, hw: 0.017, hd: 0.022, hh: 0.07, trig: [0, -0.005, -0.035] },
+  shotgun: { c: [0, -0.04, 0.03], tilt: -0.3, hw: 0.017, hd: 0.023, hh: 0.05, trig: [0, -0.01, -0.005] },
+  katana: { c: [0, 0, 0.05], tilt: Math.PI / 2, hw: 0.015, hd: 0.018, hh: 0.125 },
+};
+const FMULT = [[-0.96, -0.58, -0.38], [0.85, 1.05, 0.75], [0.85, 1.05, 0.75], [0.85, 1.05, 0.75], [0.85, 1.05, 0.75]];
+function setFinger(S, fi, c0, c1) { const segs = S.fingers[fi]; if (!segs) return; segs.forEach((F, k) => F.b.quaternion.copy(F.rest).multiply(_aq.setFromAxisAngle(F.ax, (c0 + (k > 0 ? c1 : 0)) * FMULT[fi][k]))); }
+const _gp = new V3(), _gq = new THREE.Quaternion();
+function gripHit(it, GC, pts, withTrig) { // un point du doigt touche-t-il la crosse (ou la détente) ?
+  const R = 0.009; // demi-épaisseur d'un doigt ganté
+  _gq.setFromAxisAngle(_av3.set(1, 0, 0), -GC.tilt);
+  for (const w of pts) {
+    _gp.copy(w); it.mesh.worldToLocal(_gp);
+    if (withTrig && GC.trig && Math.hypot(_gp.x - GC.trig[0], _gp.y - GC.trig[1], _gp.z - GC.trig[2]) < 0.012 + R) return true;
+    _gp.x -= GC.c[0]; _gp.y -= GC.c[1]; _gp.z -= GC.c[2]; _gp.applyQuaternion(_gq);
+    if (Math.abs(_gp.y) < GC.hh + R * 0.5 && (_gp.x / (GC.hw + R)) ** 2 + (_gp.z / (GC.hd + R)) ** 2 < 1) return true;
+  }
+  return false;
+}
+function fingerPts(S, fi) { // points le long du doigt (sans la base, qui est dans la paume)
+  const segs = S.fingers[fi]; const P = segs.map(F => F.b.getWorldPosition(new V3())); const out = [];
+  for (let k = 0; k < P.length - 1; k++) out.push(P[k].clone().lerp(P[k + 1], 0.5), P[k + 1].clone());
+  const n = P.length; if (n >= 2) { const tip = P[n - 1].clone().addScaledVector(P[n - 1].clone().sub(P[n - 2]), 0.85); out.push(P[n - 1].clone().lerp(tip, 0.5), tip); }
+  return out;
+}
+function gripPose(h, S, sd, H, GC) {
+  const it = h.held, g = settings.grip[it.type] || [0, 0, 0], key = it.type + '|' + g.join(',') + '|' + (AV ? AV.g.scale.x.toFixed(2) : '');
+  if (h.gpKey !== key || !h.gp || h.gp.it !== it) {
+    // 1) place la crosse au creux d'un poing fermé de référence (+ réglage de l'atelier)
+    // la crosse est posée contre la paume, du côté où les doigts se referment, sans la traverser
+    const by = AV.by, W = (n) => by[n].getWorldPosition(new V3());
+    for (let fi = 1; fi <= 4; fi++) setFinger(S, fi, 1.25, 0); S.hd.updateMatrixWorld(true);
+    const K = new V3(), C = new V3();
+    for (const f of [2, 3, 4]) { K.add(W(sd + '_Finger' + f)); C.add(W(sd + '_Finger' + f)); const tip = by[sd + '_Finger' + f + '2'] || by[sd + '_Finger' + f + '1']; if (tip) C.add(tip.getWorldPosition(new V3())); }
+    K.multiplyScalar(1 / 3); C.multiplyScalar(1 / 6); const n = C.clone().sub(K).normalize();
+    K.lerp(W(sd + '_Hand'), 0.35); // centre de la paume
+    for (let fi = 1; fi <= 4; fi++) setFinger(S, fi, 0.15, 0); S.hd.updateMatrixWorld(true);
+    const gl = new V3(...GC.c), pts = [2, 3, 4].flatMap(f => fingerPts(S, f)).concat([2, 3, 4].map(f => W(sd + '_Finger' + f)));
+    h.hold.updateMatrixWorld(true);
+    for (let d = 0.012; d <= 0.07; d += 0.002) {
+      const target = h.hold.worldToLocal(K.clone().addScaledVector(n, d));
+      it.mesh.position.copy(it.gripBase).add(target); // gripBase met le centre de la crosse à l'origine
+      const g2 = settings.grip[it.type]; if (g2) it.mesh.position.add(_av1.set(g2[0] * (sd === 'L' ? -1 : 1), g2[1], g2[2]));
+      it.mesh.updateMatrixWorld(true); if (!gripHit(it, GC, pts, false)) break;
+    }
+    // 2) chaque doigt se plie jusqu'à toucher, puis les phalanges du bout se referment
+    const c = [];
+    for (let fi = 0; fi <= 4; fi++) {
+      if (!S.fingers[fi]) { c.push([0, 0]); continue; }
+      const max = fi === 0 ? 1.4 : 1.7; let c0 = 0, c1 = 0;
+      for (let v = 0; v <= max; v += 0.04) { setFinger(S, fi, v, 0); S.hd.updateMatrixWorld(true); if (gripHit(it, GC, fingerPts(S, fi), fi === 1)) break; c0 = v; }
+      for (let v = 0; v <= 0.9; v += 0.04) { setFinger(S, fi, c0, v); S.hd.updateMatrixWorld(true); if (gripHit(it, GC, fingerPts(S, fi), fi === 1)) break; c1 = v; }
+      c.push([c0, c1]);
+    }
+    h.gp = { it, pos: it.mesh.position.clone(), c }; h.gpKey = key;
+  }
+  it.mesh.position.copy(h.gp.pos);
+  const c = h.gp.c, t = GC.trig ? clamp(((H.f[0] || 0) - 0.25) / 0.75, 0, 1) : 1; // index : le long de l'arme, sur la détente quand on tire
+  for (let fi = 0; fi <= 4; fi++) { if (fi === 1 && GC.trig) setFinger(S, 1, Math.min(0.15, c[1][0]) + (c[1][0] - Math.min(0.15, c[1][0])) * t, c[1][1] * t); else setFinger(S, fi, c[fi][0], c[fi][1]); }
+}
 // l'objet tenu est recalé pour que son point de prise soit exactement au creux du poing (doigts majeur, annulaire, auriculaire)
 function fitGrip(h, sd) {
   const it = h.held; if (!it.gripBase || !AV || !(it.D.gun || it.type === 'katana')) return; const by = AV.by; // bouteille et objets : réglés à part by[sd + '_Hand'].updateMatrixWorld(true);
@@ -1080,8 +1145,9 @@ function updateAvatar(dt, show) {
     // la main est fixée exactement sur la manette, même si le bras (invisible) ne peut pas l'atteindre
     S.hd.parent.updateMatrixWorld(true); S.hd.position.copy(S.hd.parent.worldToLocal(wrist.clone())); S.hd.updateMatrixWorld(true);
     // doigts : index, majeur, annulaire, auriculaire suivent la gâchette et la poignée ; pouce à part
-    S.fingers.forEach((segs, fi) => { const c = fi === 0 ? H.th * 0.8 : (H.f[fi - 1] || 0); segs.forEach((F, k) => { F.b.quaternion.copy(F.rest).multiply(_aq.setFromAxisAngle(F.ax, c * (fi === 0 ? [-1.2, -0.72, -0.48][k] : [0.85, 1.05, 0.75][k]))); }); });
-    { const hh = hands.find(x => x.side === H.side && x.held); if (hh) fitGrip(hh, sd); }
+    const hh = hands.find(x => x.side === H.side && x.held), GC = hh && GRIPCOL[hh.held.type];
+    if (GC) gripPose(hh, S, sd, H, GC); // arme : les doigts se referment jusqu'au contact de la crosse
+    else S.fingers.forEach((segs, fi) => setFinger(S, fi, fi === 0 ? H.th * 0.8 : (H.f[fi - 1] || 0), 0));
   }
   for (const sd of ['L', 'R']) if (!A.sides[sd].on) { const S = A.sides[sd]; // manette absente : bras le long du corps
     const sh = S.ua.getWorldPosition(new V3()); ik2(S.ua, S.fa, S.hd, S.l1 * s, S.l2 * s, sh.clone().add(new V3(0, -(S.l1 + S.l2) * s * 0.95, 0)).addScaledVector(_rt, (sd === 'L' ? -1 : 1) * 0.08), _fw.clone().negate()); }
@@ -1261,6 +1327,7 @@ function uiModel() {
     it.push({ label: any ? 'CONTINUER' : 'JOUER', val: any ? `NIVEAU ${n + 1} · ${LEVELS[n].name}` : '', acc: true, act: () => startStory(n, !any || n === 0) });
     it.push({ label: 'NIVEAUX', val: (() => { const [a, m] = totalStars(); return `★ ${a}/${m}`; })(), act: () => uiGo('levels') });
     it.push({ label: 'MODE INFINI', val: `RECORD ${progress.best || 0}`, act: () => startEndless() });
+    it.push({ label: 'ATELIER', val: 'RÉGLAGE DES PRISES', act: () => startAtelier() }); // temporaire
     it.push({ label: 'RÉGLAGES', val: DIFF().name, act: () => uiGo('settings') });
     it.push({ label: 'COMMANDES', act: () => uiGo('controls') });
     it.push({ label: 'CRÉDITS', act: () => uiGo('credits') });
@@ -1300,8 +1367,6 @@ function uiModel() {
     if (mode !== 'endless') it.push({ label: 'RECOMMENCER LA SCÈNE', act: () => { closePause(); restartScene(); } });
     it.push({ label: 'RECOMMENCER LE NIVEAU', act: () => { closePause(); restartLevel(); } });
     if (mode !== 'endless') it.push({ label: 'NIVEAUX', act: () => uiGo('levels') });
-    const gh = hands.find(h => h.held && (h.held.D.gun || h.held.type === 'katana'));
-    if (isVR && gh) it.push({ label: 'RÉGLER LA PRISE', val: gh.held.D.name, act: () => { closePause(); startGripEdit(gh); } });
     it.push({ label: 'RÉGLAGES', act: () => uiGo('settings') }, { label: 'MENU PRINCIPAL', act: () => { closePause(); toMenu(); } });
     if (isVR) it.push({ label: 'QUITTER LA VR', act: () => { closePause(); quitGame(); } });
     return { kick: mode === 'endless' ? 'MODE INFINI' : `NIVEAU ${curIdx + 1} · SCÈNE ${sceneIdx + 1}/${LEVELS[curIdx].scenes.length}`, title: 'PAUSE', small: 1, sub: mode === 'endless' ? `${kills} éclats` : (sc.title || ''), msg: uiMsg, items: it };
@@ -2717,7 +2782,7 @@ function addFlanker(q) {
 }
 function loadScene(idx, si) {
   clearLevel();
-  curIdx = idx; sceneIdx = si; curLevel = mode === 'endless' ? ENDLESS : LEVELS[idx].scenes[si];
+  curIdx = idx; sceneIdx = si; curLevel = mode === 'endless' ? (ATELIER_ON ? ATELIER : ENDLESS) : LEVELS[idx].scenes[si];
   curLevel.build(); addBackstages(curLevel.waves || []); bringItemsWithinReach(); if (mode !== 'endless') balanceAmmo(); navBuild();
   if (AC) { playMusic(levelMusic()); if (!amb || amb.type !== ambType()) startAmbience(ambType()); }
   queue = curLevel.waves.map(w => ({ ...w })); if (mode !== 'endless' && DIFF().extra) addReinforcement(queue); if (mode !== 'endless' && DIFF().flank) addFlanker(queue); spawnT = 0; maxAlive = curLevel.max; gameTime = 0; levelT = 0;
@@ -2725,10 +2790,11 @@ function loadScene(idx, si) {
   resetStats(); hudShow(true); $('toast').className = '';
   scene.background.copy(BG); scene.fog.near = curLevel.outdoor ? 30 : 18; scene.fog.far = curLevel.outdoor ? 140 : 75;
   const [cx, cz] = curLevel.center; sun.position.set(cx + 6, 14, cz + 5); sun.target.position.set(cx, 0, cz);
-  const [px, pz, pry] = curLevel.player; placePlayer(px, pz, pry);
+  const [px, pz, pry] = curLevel.player; placePlayer(px, pz, pry); vrPanel.position.y = ATELIER_ON ? 0.45 : 0; // atelier : texte au-dessus de la table
   needPlace = isVR ? 3 : 0;
   state = 'play'; stateT = 0; ts = 0.03;
-  if (mode === 'endless') showCard('MODE INFINI', 'BRISE-LES TOUS', 'record : ' + (progress.best || 0));
+  if (ATELIER_ON) showCard('ATELIER', 'RÉGLAGE DES PRISES', 'Toutes les armes sont sur la table.');
+  else if (mode === 'endless') showCard('MODE INFINI', 'BRISE-LES TOUS', 'record : ' + (progress.best || 0));
   else showCard(`NIVEAU ${idx + 1} · ${LEVELS[idx].name} · SCÈNE ${si + 1}/${LEVELS[idx].scenes.length}`, curLevel.title || '', DIFF().hint ? curLevel.hint : '');
   updateInfo();
 }
@@ -2746,7 +2812,7 @@ function updateInfo() {
 }
 function updateSpawns(gdt) {
   spawnT += gdt;
-  if (mode === 'endless' && queue.length < 2) {
+  if (mode === 'endless' && !ATELIER_ON && queue.length < 2) {
     const n = kills; const w = pick(n < 3 ? [null, 'pistol'] : n < 10 ? [null, 'pistol', 'pistol', 'shotgun', 'katana'] : ['pistol', 'pistol', 'shotgun', 'uzi', 'katana', null]);
     queue.push({ w, ...pick(ENDLESS_SPAWNS), d: Math.max(0.8, 2.6 - n * 0.05) });
     maxAlive = Math.min(6, 3 + Math.floor(n / 8));
@@ -2784,7 +2850,7 @@ function levelClear() {
 }
 let wordSeq = [], wordI = -1;
 function playerDie() {
-  if (state !== 'play' || window.__GOD) return; // __GOD : tests automatiques uniquement
+  if (state !== 'play' || window.__GOD || ATELIER_ON) return; // __GOD : tests automatiques uniquement
   state = 'dead'; stateT = 0; sfxDeath(); haptic(1, 300);
   flash(); if (mode === 'endless' && kills > (progress.best || 0)) { progress.best = kills; saveProgress(); }
   if (mode !== 'endless') lvlStats.deaths++;
@@ -2947,12 +3013,12 @@ function beginPlay() {
   if (!isVR && DEV) cv.requestPointerLock && cv.requestPointerLock();
 }
 function startStory(i, fresh) {
-  mode = 'story'; if (fresh || i === 0) run = { time: 0, shots: 0, hits: 0, deaths: 0, levels: 0, next: 0 };
+  ATELIER_ON = false; mode = 'story'; if (fresh || i === 0) run = { time: 0, shots: 0, hits: 0, deaths: 0, levels: 0, next: 0 };
   beginPlay(); loadLevel(i);
 }
-function startEndless() { mode = 'endless'; beginPlay(); loadLevel(0); }
+function startEndless() { ATELIER_ON = false; mode = 'endless'; beginPlay(); loadLevel(0); }
 function toMenu() {
-  state = 'menu'; hideBig(); paused = false; hudShow(false); playMusic('music_menu'); stopAmbience();
+  ATELIER_ON = false; state = 'menu'; hideBig(); paused = false; hudShow(false); playMusic('music_menu'); stopAmbience();
   if (document.pointerLockElement) document.exitPointerLock();
   buildMenuRoom(); uiShow('home');
 }
@@ -3018,24 +3084,34 @@ function updateHandsVR(dt) {
   }
 }
 function turnBy(d) { const hd = camera.getWorldPosition(t1); t2.copy(rig.position).sub(hd).applyAxisAngle(UP, d); rig.position.copy(hd).add(t2); rig.position.y = rigY(); rig.rotation.y += d; }
-// ----- réglage de la prise (VR) : le temps est figé, les sticks déplacent l'arme dans la main -----
-let gripEdit = null;
-function startGripEdit(h) { gripEdit = { h, type: h.held.type, t: 0 }; vrPanel.position.y = 0.42; gripCard(); }
-function gripCard() {
-  const g = settings.grip[gripEdit.type] || [0, 0, 0], cm = (v) => (v >= 0 ? '+' : '') + Math.round(v * 1000) / 10;
-  drawVRCard('RÉGLER LA PRISE · ' + gripEdit.h.held.D.name, `${cm(g[0])}  ${cm(g[1])}  ${cm(g[2])} cm`, 'Stick gauche : gauche / droite et avant / arrière. Stick droit : haut / bas. A : valider. B : remettre à zéro.', '#111', 99);
+// ----- MODE ATELIER (temporaire, à supprimer une fois les prises validées) -----
+// Toutes les armes sur une table, sans ennemis, munitions infinies. L'arme tenue se règle aux sticks.
+let ATELIER_ON = false, atT = 0;
+const ATELIER = {
+  name: 'ATELIER', player: [0, 0.6, 0], center: [0, -8], bounds: [-12, 12, -20, 4], max: 0, endless: true, waves: [],
+  build() { parking(); box(0, 0, 0.12, 1.9, 0.9, 0.42, M.mid);
+    ['pistol', 'uzi', 'shotgun', 'katana', 'bottle', 'brick', 'ashtray', 'tray'].forEach((t, i) => addItem(t, -0.78 + i * 0.22, 0.9, 0.12, 0, 99)); },
+};
+function startAtelier() { ATELIER_ON = true; mode = 'endless'; beginPlay(); loadLevel(0); }
+function atelierCard(h) {
+  const cm = (v) => (v >= 0 ? '+' : '') + (Math.round(v * 1000) / 10).toFixed(1);
+  if (!h) { drawVRCard('ATELIER · RÉGLAGE DES PRISES', 'PRENDS UNE ARME', 'Toutes les armes sont sur la table. B (main vide) : remettre la table. Y : menu.', '#111', 99); return; }
+  const g = settings.grip[h.held.type] || [0, 0, 0];
+  drawVRCard('ATELIER · ' + h.held.D.name, `${cm(g[0])}  ${cm(g[1])}  ${cm(g[2])} cm`, 'Stick gauche : gauche/droite, avant/arrière. Stick droit : haut/bas. A : enregistrer. B : remettre à zéro.', '#111', 99);
 }
-function endGripEdit() { gripEdit = null; vrPanel.position.y = 0; hideBig(); saveSettings(); }
-function gripEditInput(dt, L, R) {
-  const h = gripEdit.h; if (!h.held || h.held.type !== gripEdit.type) { endGripEdit(); return; }
+function atelierInput(dt, L, R) {
+  const h = hands.find(x => x.side === 'right' && x.held && (x.held.D.gun || x.held.type === 'katana')) || hands.find(x => x.held && (x.held.D.gun || x.held.type === 'katana'));
+  for (const x of hands) if (x.held && x.held.D.gun) x.held.ammo = 99;
   const ax = gp => gp ? (gp.axes.length >= 4 ? [gp.axes[2], gp.axes[3]] : [gp.axes[0] || 0, gp.axes[1] || 0]) : [0, 0];
   const dz = v => Math.abs(v) < 0.2 ? 0 : v;
-  const [lx, ly] = ax(L), [, ry] = ax(R), k = 0.05 * dt; // 5 cm/s
-  const g = settings.grip[gripEdit.type] = (settings.grip[gripEdit.type] || [0, 0, 0]).slice();
-  g[0] = clamp(g[0] + dz(lx) * k, -0.06, 0.06); g[2] = clamp(g[2] + dz(ly) * k, -0.08, 0.08); g[1] = clamp(g[1] - dz(ry) * k, -0.06, 0.06);
-  if (btnEdge(R, 5, 'B')) { delete settings.grip[gripEdit.type]; haptic(0.4, 30, h); }
-  gripEdit.t += dt; if (gripEdit.t > 0.1) { gripEdit.t = 0; gripCard(); }
-  if (btnEdge(R, 4, 'A') || btnEdge(L, 5, 'Y')) { haptic(0.6, 40, h); endGripEdit(); }
+  if (h) {
+    const [lx, ly] = ax(L), [, ry] = ax(R), k = 0.05 * dt; // 5 cm/s
+    const g = settings.grip[h.held.type] = (settings.grip[h.held.type] || [0, 0, 0]).slice();
+    g[0] = clamp(g[0] + dz(lx) * k * (h.side === 'left' ? -1 : 1), -0.06, 0.06); g[2] = clamp(g[2] + dz(ly) * k, -0.08, 0.08); g[1] = clamp(g[1] - dz(ry) * k, -0.06, 0.06);
+    if (btnEdge(R, 5, 'B')) { delete settings.grip[h.held.type]; haptic(0.4, 30, h); }
+    if (btnEdge(R, 4, 'A')) { saveSettings(); haptic(0.8, 60, h); showToast('ENREGISTRÉ', h.held.D.name); }
+  } else if (btnEdge(R, 5, 'B')) { restartLevel(); return; }
+  atT += dt; if (atT > 0.1) { atT = 0; if (bigT < 50 || true) atelierCard(h); }
 }
 function inputVR(dt) {
   let handMax = 0; vrHi.clear(); updateHandsVR(dt);
@@ -3054,7 +3130,7 @@ function inputVR(dt) {
       if (!h.held && !h.pull && !grip && DIFF().pull) { const pi = pointedItem(h); if (pi) vrHi.add(pi); }
       if (grip && !h.grip && !h.held && !h.pull) grabNearest(h);
       if (!grip && h.grip && h.held) releaseHand(h);
-      if (h.held && h.held.D.gun && trig && (!h.trig || h.held.D.auto) && !gripEdit) tryFire(h.held, h);
+      if (h.held && h.held.D.gun && trig && (!h.trig || h.held.D.auto)) tryFire(h.held, h);
       // poing
       h.punchCd -= dt;
       if (!h.held && sp > 2.2 && h.punchCd <= 0) {
@@ -3072,10 +3148,10 @@ function inputVR(dt) {
   }
   if (state === 'play') for (const it of items) setItemHi(it, vrHi.has(it));
   // menu : Y, ou automatiquement au retour du menu système du casque (bouton ☰, réservé par le Quest)
-  if (gripEdit) { if (state !== 'play') endGripEdit(); else { gripEditInput(dt, L, R); return 0; } }
   if (btnEdge(L, 5, 'Y') && (state === 'play' || state === 'dead' || paused)) { if (paused) closePause(); else openPause(); }
   if (paused) { vrMenuInput(dt); return 0; }
   for (const h of hands) h.laser.visible = false;
+  if (ATELIER_ON && state === 'play') { atelierInput(dt, L, R); return handMax; } // atelier : pas de rotation au stick
   // pas de déplacement artificiel : on esquive avec le corps. Stick droit = rotation
   const ax = gp => gp ? (gp.axes.length >= 4 ? [gp.axes[2], gp.axes[3]] : [gp.axes[0] || 0, gp.axes[1] || 0]) : [0, 0];
   const [rx] = ax(R);
@@ -3152,7 +3228,7 @@ function loop() {
   resetMotion = false; lastHead.copy(head); lastQ.copy(_q);
   const look = lookAccum / Math.max(dt, 0.001); lookAccum = 0;
   if (fireBurst > 0) fireBurst -= dt;
-  let target = gripEdit ? 0 : (mode !== 'endless' && DIFF().rest || 0.025) + headSp * 0.9 + Math.min(angSp, 6) * (isVR ? 0.12 : 0.22) + handMax * 0.45 + (isVR ? 0 : Math.min(0.3, look * 0.0002));
+  let target = (mode !== 'endless' && DIFF().rest || 0.025) + headSp * 0.9 + Math.min(angSp, 6) * (isVR ? 0.12 : 0.22) + handMax * 0.45 + (isVR ? 0 : Math.min(0.3, look * 0.0002));
   if (fireBurst > 0) target = Math.max(target, 0.9);
   target = clamp(target, 0.025, 1);
   if (state === 'dead' || paused || state === 'menu' || state === 'results') target = 0; if (state === 'replay') target = 1; if (state === 'clear' || state === 'trans') target = 0.06;
@@ -3186,7 +3262,7 @@ function loop() {
 }
 renderer.setAnimationLoop(loop);
 applySettings(); toMenu();
-if (/debug/.test(location.hash)) window.__dbg = { get AV() { return AV; }, hands, settings, startGripEdit(s) { startGripEdit(hands.find(h => h.side === s)); }, get gripEdit() { return gripEdit; }, bot: { aimAssist, killEnemy, reflectBullet, spawnBullet, enemiesLeft, setDiff(d) { settings.diff = d; }, get portal() { return portal; }, get par() { return curLevel && curLevel.par; }, get queue() { return queue; } }, vmShot(P) { uiShow('home'); if (P !== 'home') uiGo(P); drawVRMenu(); return vmCtx.canvas.toDataURL(); }, get targets() { return targets; }, get gaps() { return GAPS; }, get bullets() { return bullets; }, fireP(p, d) { return spawnBullet(new V3(...p), new V3(...d), "p", 24); }, get audio() { return { ac: !!AC, music: musicName, amb: amb && amb.type, loaded: Object.keys(SND).length, rate: music && music.src.playbackRate.value, ly: AC && AC.listener.positionY && AC.listener.positionY.value, mf: musicF && musicF.frequency.value }; }, initAudio() { initAudio(); }, vrHold(type, side) { const F = window.__FAKEVR.hands.find(f => f.side === side); const h = hands[side === 'left' ? 0 : 1]; h.side = side; syncHold(h); rig.updateMatrixWorld(true);
+if (/debug/.test(location.hash)) window.__dbg = { get AV() { return AV; }, hands, settings, startAtelier() { startAtelier(); }, get ATELIER_ON() { return ATELIER_ON; }, bot: { aimAssist, killEnemy, reflectBullet, spawnBullet, enemiesLeft, setDiff(d) { settings.diff = d; }, get portal() { return portal; }, get par() { return curLevel && curLevel.par; }, get queue() { return queue; } }, vmShot(P) { uiShow('home'); if (P !== 'home') uiGo(P); drawVRMenu(); return vmCtx.canvas.toDataURL(); }, get targets() { return targets; }, get gaps() { return GAPS; }, get bullets() { return bullets; }, fireP(p, d) { return spawnBullet(new V3(...p), new V3(...d), "p", 24); }, get audio() { return { ac: !!AC, music: musicName, amb: amb && amb.type, loaded: Object.keys(SND).length, rate: music && music.src.playbackRate.value, ly: AC && AC.listener.positionY && AC.listener.positionY.value, mf: musicF && musicF.frequency.value }; }, initAudio() { initAudio(); }, vrHold(type, side) { const F = window.__FAKEVR.hands.find(f => f.side === side); const h = hands[side === 'left' ? 0 : 1]; h.side = side; syncHold(h); rig.updateMatrixWorld(true);
     const wm = new THREE.Matrix4().compose(new V3().fromArray(F.pos), new THREE.Quaternion().fromArray(F.quat), new V3(1, 1, 1)); h.c.matrixAutoUpdate = false; h.c.matrix.copy(rig.matrixWorld.clone().invert().multiply(wm)); h.c.matrixWorldNeedsUpdate = true; h.c.visible = true;
     const it = addItem(type, F.pos[0], F.pos[1], F.pos[2]); grabItem(h, it); h.c.updateMatrixWorld(true); const a = it.mesh.userData.base.getWorldPosition(new V3()), b = it.mesh.userData.tip.getWorldPosition(new V3()), m = it.mesh.userData.muzzle.getWorldPosition(new V3()); return { base: a.toArray(), tip: b.toArray(), muzzle: m.toArray() }; }, fireHeld(side) { const h = hands[side === 'left' ? 0 : 1]; if (!h || !h.held) return null; const n = bullets.length; h.held.cdT = 0; h.held.ammo = 9; tryFire(h.held, h); const B = bullets.slice(n); const q = h.c.getWorldQuaternion(new THREE.Quaternion()); return { ray: new V3(0, 0, -1).applyQuaternion(q).toArray(), barrel: new V3(0, 0, -1).applyQuaternion(h.held.mesh.getWorldQuaternion(new THREE.Quaternion())).toArray(), b: B.map(x => x.dir.toArray()), o: B.map(x => x.origin.toArray()) }; }, previewRoom(name, v) { mode = 'story'; beginPlay(); lvlStats = { deaths: 0, scenes: [] }; loadScene(0, 0); clearLevel(); queue = []; ROOMS2[name](v); state = 'play'; }, ROOMS2, shotFrom(px, py, pz, tx, ty, tz, w = 900, hh = 900) { const c = new THREE.PerspectiveCamera(45, w / hh, 0.05, 60); c.position.set(px, py, pz); c.lookAt(tx, ty, tz); const sz = renderer.getSize(new THREE.Vector2()); renderer.setSize(w, hh, false); renderer.render(scene, c); const u = renderer.domElement.toDataURL(); renderer.setSize(sz.x, sz.y, false); return u; }, get colliders() { return colliders; }, blocked, LEVELS, get curLevel() { return curLevel; }, get queue() { return queue; }, playerHead, V3, get state() { return state; }, camera, rig, get enemies() { return enemies; }, get items() { return items; }, get deskHeld() { return deskHeld; }, get ts() { return ts; }, get scene() { return sceneIdx; }, get level() { return curIdx; }, killAll() { for (const e of enemies) if (e.alive) killEnemy(e, new V3(0, 0, -1)); queue.length = 0; }, grab() { wantGrab = true; }, throw() { wantThrow = true; }, pause() { openPause(); }, aim(x, y, z) { const h = playerHead(); yaw = Math.atan2(-(x - h.x), -(z - h.z)); pitch = Math.atan2(y - h.y, Math.hypot(x - h.x, z - h.z)); }, click() { mouseL = true; mouseLEdge = true; setTimeout(() => mouseL = false, 60); }, ui: { get page() { return uiPage; }, act: uiAct, model: () => uiModel(), startStory, startEndless }, get stats() { return stats; }, get lvlStats() { return lvlStats; }, BODY, settings, get enemyGeo() { return SOLDIERS && SOLDIERS.map(s => ({ name: s.name, verts: s.geo.attributes.position.count, tris: s.geo.index.count / 3 })); }, takePortal() { takePortal(); }, go(i, si) { mode = 'story'; beginPlay(); lvlStats = { deaths: 0, scenes: [] }; loadScene(i, si); }, get bullets() { return bullets; }, setDiff(d) { settings.diff = d; applySettings(); }, get progress() { return progress; }, vrShot(page) { const o = uiOpen, pg = uiPage; uiOpen = true; uiPage = page || uiPage; drawVRMenu(); uiOpen = o; uiPage = pg; return vmCanvas.toDataURL(); }, wristShot() { wristDirty = true; const v = isVR; state === 'play' && (wrist.visible = true); updateWristForce(); return wCanvas.toDataURL(); }, cardShot() { drawVRCard('NIVEAU 1 · LE BAR · SCÈNE 1/3', curLevel ? curLevel.title : 'TEST', curLevel ? curLevel.hint : '', '#111', 0.1); return vrCanvas.toDataURL(); } };
 </script>
