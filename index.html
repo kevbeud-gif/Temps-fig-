@@ -1065,7 +1065,7 @@ function updateAvatar(dt, show) {
     // la main est fixée exactement sur la manette, même si le bras (invisible) ne peut pas l'atteindre
     S.hd.parent.updateMatrixWorld(true); S.hd.position.copy(S.hd.parent.worldToLocal(wrist.clone())); S.hd.updateMatrixWorld(true);
     // doigts : index, majeur, annulaire, auriculaire suivent la gâchette et la poignée ; pouce à part
-    S.fingers.forEach((segs, fi) => { const c = fi === 0 ? H.th * 0.8 : (H.f[fi - 1] || 0); segs.forEach((F, k) => { F.b.quaternion.copy(F.rest).multiply(_aq.setFromAxisAngle(F.ax, c * (fi === 0 ? 0.45 : [0.85, 1.05, 0.75][k]))); }); });
+    S.fingers.forEach((segs, fi) => { const c = fi === 0 ? H.th * 0.8 : (H.f[fi - 1] || 0); segs.forEach((F, k) => { F.b.quaternion.copy(F.rest).multiply(_aq.setFromAxisAngle(F.ax, c * (fi === 0 ? [-1.2, -0.72, -0.48][k] : [0.85, 1.05, 0.75][k]))); }); });
   }
   for (const sd of ['L', 'R']) if (!A.sides[sd].on) { const S = A.sides[sd]; // manette absente : bras le long du corps
     const sh = S.ua.getWorldPosition(new V3()); ik2(S.ua, S.fa, S.hd, S.l1 * s, S.l2 * s, sh.clone().add(new V3(0, -(S.l1 + S.l2) * s * 0.95, 0)).addScaledVector(_rt, (sd === 'L' ? -1 : 1) * 0.08), _fw.clone().negate()); }
