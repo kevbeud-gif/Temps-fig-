@@ -125,10 +125,10 @@ const t1 = new V3(), t2 = new V3(), t3 = new V3(), t4 = new V3(), t5 = new V3(),
 const _q = new THREE.Quaternion();
 
 // ================= RÉGLAGES & DIFFICULTÉ =================
-const SETTINGS_DEF = { diff: 'normal', turn: 'c30', height: 0, markers: true, music: 0.7, sfx: 1, grip: {} }; // grip : réglage de la prise par arme [x, y, z] en m
+const SETTINGS_DEF = { diff: 'normal', turn: 'c30', height: 0, markers: true, music: 0.7, sfx: 1 };
 let settings = { ...SETTINGS_DEF }; try { Object.assign(settings, JSON.parse(localStorage.getItem('tfige_set') || '{}')); } catch (e) { }
-if (!settings.grip || typeof settings.grip !== 'object') settings.grip = {};
-const BUILD = '23/12 22h51'; // remplacé par la date de construction (tools/build.py)
+delete settings.grip; // ancien réglage manuel des prises (mode Atelier, retiré)
+const BUILD = '27/12 14h27'; // remplacé par la date de construction (tools/build.py)
 function saveSettings() { try { localStorage.setItem('tfige_set', JSON.stringify(settings)); } catch (e) { } }
 // bul : vitesse des balles ennemies · aim : temps de visée · laser : ligne de visée visible · traj : trajectoires en pointillés
 // pull : prise à distance (VR) · catchR : rayon de rattrapage au vol · hint : indice affiché d'office
@@ -1151,9 +1151,9 @@ function fingerPts(S, fi) { // points le long du doigt (sans la base, qui est da
   return out;
 }
 function gripPose(h, S, sd, H, GC) {
-  const it = h.held, g = settings.grip[it.type] || [0, 0, 0], key = it.type + '|' + g.join(',') + '|' + (AV ? AV.g.scale.x.toFixed(2) : '');
+  const it = h.held, key = it.type + '|' + (AV ? AV.g.scale.x.toFixed(2) : '');
   if (h.gpKey !== key || !h.gp || h.gp.it !== it) {
-    // 1) place la crosse au creux d'un poing fermé de référence (+ réglage de l'atelier)
+    // 1) place la crosse au creux d'un poing fermé de référence 
     // la crosse est posée contre la paume, du côté où les doigts se referment, sans la traverser
     const by = AV.by, W = (n) => by[n].getWorldPosition(new V3());
     for (let fi = 1; fi <= 4; fi++) setFinger(S, fi, 1.25, 0); S.hd.updateMatrixWorld(true);
@@ -1167,7 +1167,6 @@ function gripPose(h, S, sd, H, GC) {
     for (let d = 0.012; d <= 0.07; d += 0.002) {
       const target = h.hold.worldToLocal(K.clone().addScaledVector(n, d));
       it.mesh.position.copy(it.gripBase).add(target); // gripBase met le centre de la crosse à l'origine
-      const g2 = settings.grip[it.type]; if (g2) it.mesh.position.add(_av1.set(g2[0] * (sd === 'L' ? -1 : 1), g2[1], g2[2]));
       it.mesh.updateMatrixWorld(true); if (!gripHit(it, GC, pts, false)) break;
     }
     // 2) chaque doigt se plie jusqu'à toucher, puis les phalanges du bout se referment
@@ -1204,7 +1203,6 @@ function fitGrip(h, sd) {
   for (const f of [2, 3, 4]) { C.add(by[sd + '_Finger' + f].getWorldPosition(_av1)); const tip = by[sd + '_Finger' + f + '2'] || by[sd + '_Finger' + f + '1']; if (tip) C.add(tip.getWorldPosition(_av1)); }
   C.multiplyScalar(1 / 6); h.hold.updateMatrixWorld(true); h.hold.worldToLocal(C);
   it.mesh.position.copy(it.gripBase).add(C);
-  const g = settings.grip[it.type]; if (g) it.mesh.position.add(_av1.set(g[0] * (sd === 'L' ? -1 : 1), g[1], g[2]));
 }
 function updateAvatar(dt, show) {
   if (!show) { if (AV) AV.g.visible = false; return; }
@@ -1416,7 +1414,6 @@ function uiModel() {
     it.push({ label: any ? 'CONTINUER' : 'JOUER', val: any ? `NIVEAU ${n + 1} · ${LEVELS[n].name}` : '', acc: true, act: () => startStory(n, !any || n === 0) });
     it.push({ label: 'NIVEAUX', val: (() => { const [a, m] = totalStars(); return `★ ${a}/${m}`; })(), act: () => uiGo('levels') });
     it.push({ label: 'MODE INFINI', val: `RECORD ${progress.best || 0}`, act: () => startEndless() });
-    it.push({ label: 'ATELIER', val: 'RÉGLAGE DES PRISES', act: () => startAtelier() }); // temporaire
     it.push({ label: 'RÉGLAGES', val: DIFF().name, act: () => uiGo('settings') });
     it.push({ label: 'COMMANDES', act: () => uiGo('controls') });
     it.push({ label: 'CRÉDITS', act: () => uiGo('credits') });
@@ -2871,7 +2868,7 @@ function addFlanker(q) {
 }
 function loadScene(idx, si) {
   clearLevel();
-  curIdx = idx; sceneIdx = si; curLevel = mode === 'endless' ? (ATELIER_ON ? ATELIER : ENDLESS) : LEVELS[idx].scenes[si];
+  curIdx = idx; sceneIdx = si; curLevel = mode === 'endless' ? ENDLESS : LEVELS[idx].scenes[si];
   curLevel.build(); addBackstages(curLevel.waves || []); bringItemsWithinReach(); if (mode !== 'endless') balanceAmmo(); navBuild();
   if (AC) { playMusic(levelMusic()); if (!amb || amb.type !== ambType()) startAmbience(ambType()); }
   queue = curLevel.waves.map(w => ({ ...w })); if (mode !== 'endless' && DIFF().extra) addReinforcement(queue); if (mode !== 'endless' && DIFF().flank) addFlanker(queue); spawnT = 0; maxAlive = curLevel.max; gameTime = 0; levelT = 0;
@@ -2879,11 +2876,10 @@ function loadScene(idx, si) {
   resetStats(); hudShow(true); $('toast').className = '';
   scene.background.copy(BG); scene.fog.near = curLevel.outdoor ? 30 : 18; scene.fog.far = curLevel.outdoor ? 140 : 75;
   const [cx, cz] = curLevel.center; sun.position.set(cx + 6, 14, cz + 5); sun.target.position.set(cx, 0, cz);
-  const [px, pz, pry] = curLevel.player; placePlayer(px, pz, pry); vrPanel.position.y = ATELIER_ON ? 0.45 : 0; // atelier : texte au-dessus de la table
+  const [px, pz, pry] = curLevel.player; placePlayer(px, pz, pry);
   needPlace = isVR ? 3 : 0;
   state = 'play'; stateT = 0; ts = 0.03;
-  if (ATELIER_ON) showCard('ATELIER', 'RÉGLAGE DES PRISES', 'Toutes les armes sont sur la table.');
-  else if (mode === 'endless') showCard('MODE INFINI', 'BRISE-LES TOUS', 'record : ' + (progress.best || 0));
+  if (mode === 'endless') showCard('MODE INFINI', 'BRISE-LES TOUS', 'record : ' + (progress.best || 0));
   else showCard(`NIVEAU ${idx + 1} · ${LEVELS[idx].name} · SCÈNE ${si + 1}/${LEVELS[idx].scenes.length}`, curLevel.title || '', DIFF().hint ? curLevel.hint : '');
   updateInfo();
 }
@@ -2901,7 +2897,7 @@ function updateInfo() {
 }
 function updateSpawns(gdt) {
   spawnT += gdt;
-  if (mode === 'endless' && !ATELIER_ON && queue.length < 2) {
+  if (mode === 'endless' && queue.length < 2) {
     const n = kills; const w = pick(n < 3 ? [null, 'pistol'] : n < 10 ? [null, 'pistol', 'pistol', 'shotgun', 'katana'] : ['pistol', 'pistol', 'shotgun', 'uzi', 'katana', null]);
     queue.push({ w, ...pick(ENDLESS_SPAWNS), d: Math.max(0.8, 2.6 - n * 0.05) });
     maxAlive = Math.min(6, 3 + Math.floor(n / 8));
@@ -2939,7 +2935,7 @@ function levelClear() {
 }
 let wordSeq = [], wordI = -1;
 function playerDie() {
-  if (state !== 'play' || window.__GOD || ATELIER_ON) return; // __GOD : tests automatiques uniquement
+  if (state !== 'play' || window.__GOD) return; // __GOD : tests automatiques uniquement
   state = 'dead'; stateT = 0; sfxDeath(); haptic(1, 300);
   flash(); if (mode === 'endless' && kills > (progress.best || 0)) { progress.best = kills; saveProgress(); }
   if (mode !== 'endless') lvlStats.deaths++;
@@ -3102,12 +3098,12 @@ function beginPlay() {
   if (!isVR && DEV) cv.requestPointerLock && cv.requestPointerLock();
 }
 function startStory(i, fresh) {
-  ATELIER_ON = false; mode = 'story'; if (fresh || i === 0) run = { time: 0, shots: 0, hits: 0, deaths: 0, levels: 0, next: 0 };
+  mode = 'story'; if (fresh || i === 0) run = { time: 0, shots: 0, hits: 0, deaths: 0, levels: 0, next: 0 };
   beginPlay(); loadLevel(i);
 }
-function startEndless() { ATELIER_ON = false; mode = 'endless'; beginPlay(); loadLevel(0); }
+function startEndless() { mode = 'endless'; beginPlay(); loadLevel(0); }
 function toMenu() {
-  ATELIER_ON = false; state = 'menu'; hideBig(); paused = false; hudShow(false); playMusic('music_menu'); stopAmbience();
+  state = 'menu'; hideBig(); paused = false; hudShow(false); playMusic('music_menu'); stopAmbience();
   if (document.pointerLockElement) document.exitPointerLock();
   buildMenuRoom(); uiShow('home');
 }
@@ -3174,35 +3170,6 @@ function updateHandsVR(dt) {
   }
 }
 function turnBy(d) { const hd = camera.getWorldPosition(t1); t2.copy(rig.position).sub(hd).applyAxisAngle(UP, d); rig.position.copy(hd).add(t2); rig.position.y = rigY(); rig.rotation.y += d; }
-// ----- MODE ATELIER (temporaire, à supprimer une fois les prises validées) -----
-// Toutes les armes sur une table, sans ennemis, munitions infinies. L'arme tenue se règle aux sticks.
-let ATELIER_ON = false, atT = 0;
-const ATELIER = {
-  name: 'ATELIER', player: [0, 0.6, 0], center: [0, -8], bounds: [-12, 12, -20, 4], max: 0, endless: true, waves: [],
-  build() { parking(); box(0, 0, 0.12, 1.9, 0.9, 0.42, M.mid);
-    ['pistol', 'uzi', 'shotgun', 'katana', 'bottle', 'brick', 'ashtray', 'tray'].forEach((t, i) => addItem(t, -0.78 + i * 0.22, 0.9, 0.12, 0, 99)); },
-};
-function startAtelier() { ATELIER_ON = true; mode = 'endless'; beginPlay(); loadLevel(0); }
-function atelierCard(h) {
-  const cm = (v) => (v >= 0 ? '+' : '') + (Math.round(v * 1000) / 10).toFixed(1);
-  if (!h) { drawVRCard('ATELIER · RÉGLAGE DES PRISES', 'PRENDS UNE ARME', 'Toutes les armes sont sur la table. B (main vide) : remettre la table. Y : menu.', '#111', 99); return; }
-  const g = settings.grip[h.held.type] || [0, 0, 0];
-  drawVRCard('ATELIER · ' + h.held.D.name, `${cm(g[0])}  ${cm(g[1])}  ${cm(g[2])} cm`, 'Stick gauche : gauche/droite, avant/arrière. Stick droit : haut/bas. A : enregistrer. B : remettre à zéro.', '#111', 99);
-}
-function atelierInput(dt, L, R) {
-  const h = hands.find(x => x.side === 'right' && x.held && (x.held.D.gun || x.held.type === 'katana')) || hands.find(x => x.held && (x.held.D.gun || x.held.type === 'katana'));
-  for (const x of hands) if (x.held && x.held.D.gun) x.held.ammo = 99;
-  const ax = gp => gp ? (gp.axes.length >= 4 ? [gp.axes[2], gp.axes[3]] : [gp.axes[0] || 0, gp.axes[1] || 0]) : [0, 0];
-  const dz = v => Math.abs(v) < 0.2 ? 0 : v;
-  if (h) {
-    const [lx, ly] = ax(L), [, ry] = ax(R), k = 0.05 * dt; // 5 cm/s
-    const g = settings.grip[h.held.type] = (settings.grip[h.held.type] || [0, 0, 0]).slice();
-    g[0] = clamp(g[0] + dz(lx) * k * (h.side === 'left' ? -1 : 1), -0.06, 0.06); g[2] = clamp(g[2] + dz(ly) * k, -0.08, 0.08); g[1] = clamp(g[1] - dz(ry) * k, -0.06, 0.06);
-    if (btnEdge(R, 5, 'B')) { delete settings.grip[h.held.type]; haptic(0.4, 30, h); }
-    if (btnEdge(R, 4, 'A')) { saveSettings(); haptic(0.8, 60, h); showToast('ENREGISTRÉ', h.held.D.name); }
-  } else if (btnEdge(R, 5, 'B')) { restartLevel(); return; }
-  atT += dt; if (atT > 0.1) { atT = 0; if (bigT < 50 || true) atelierCard(h); }
-}
 function inputVR(dt) {
   let handMax = 0; vrHi.clear(); updateHandsVR(dt);
   const s = renderer.xr.getSession(); let L = null, R = null;
@@ -3241,7 +3208,6 @@ function inputVR(dt) {
   if (btnEdge(L, 5, 'Y') && (state === 'play' || state === 'dead' || paused)) { if (paused) closePause(); else openPause(); }
   if (paused) { vrMenuInput(dt); return 0; }
   for (const h of hands) h.laser.visible = false;
-  if (ATELIER_ON && state === 'play') { atelierInput(dt, L, R); return handMax; } // atelier : pas de rotation au stick
   // pas de déplacement artificiel : on esquive avec le corps. Stick droit = rotation
   const ax = gp => gp ? (gp.axes.length >= 4 ? [gp.axes[2], gp.axes[3]] : [gp.axes[0] || 0, gp.axes[1] || 0]) : [0, 0];
   const [rx] = ax(R);
@@ -3352,7 +3318,7 @@ function loop() {
 }
 renderer.setAnimationLoop(loop);
 applySettings(); toMenu();
-if (/debug/.test(location.hash)) window.__dbg = { get AV() { return AV; }, hands, settings, startAtelier() { startAtelier(); }, get ATELIER_ON() { return ATELIER_ON; }, bot: { aimAssist, killEnemy, reflectBullet, spawnBullet, enemiesLeft, setDiff(d) { settings.diff = d; }, get portal() { return portal; }, get par() { return curLevel && curLevel.par; }, get queue() { return queue; } }, vmShot(P) { uiShow('home'); if (P !== 'home') uiGo(P); drawVRMenu(); return vmCtx.canvas.toDataURL(); }, get targets() { return targets; }, get gaps() { return GAPS; }, get bullets() { return bullets; }, fireP(p, d) { return spawnBullet(new V3(...p), new V3(...d), "p", 24); }, get audio() { return { ac: !!AC, music: musicName, amb: amb && amb.type, loaded: Object.keys(SND).length, rate: music && music.src.playbackRate.value, ly: AC && AC.listener.positionY && AC.listener.positionY.value, mf: musicF && musicF.frequency.value }; }, initAudio() { initAudio(); }, vrHold(type, side) { const F = window.__FAKEVR.hands.find(f => f.side === side); const h = hands[side === 'left' ? 0 : 1]; h.side = side; syncHold(h); rig.updateMatrixWorld(true);
+if (/debug/.test(location.hash)) window.__dbg = { get AV() { return AV; }, hands, settings, bot: { aimAssist, killEnemy, reflectBullet, spawnBullet, enemiesLeft, setDiff(d) { settings.diff = d; }, get portal() { return portal; }, get par() { return curLevel && curLevel.par; }, get queue() { return queue; } }, vmShot(P) { uiShow('home'); if (P !== 'home') uiGo(P); drawVRMenu(); return vmCtx.canvas.toDataURL(); }, get targets() { return targets; }, get gaps() { return GAPS; }, get bullets() { return bullets; }, fireP(p, d) { return spawnBullet(new V3(...p), new V3(...d), "p", 24); }, get audio() { return { ac: !!AC, music: musicName, amb: amb && amb.type, loaded: Object.keys(SND).length, rate: music && music.src.playbackRate.value, ly: AC && AC.listener.positionY && AC.listener.positionY.value, mf: musicF && musicF.frequency.value }; }, initAudio() { initAudio(); }, vrHold(type, side) { const F = window.__FAKEVR.hands.find(f => f.side === side); const h = hands[side === 'left' ? 0 : 1]; h.side = side; syncHold(h); rig.updateMatrixWorld(true);
     const wm = new THREE.Matrix4().compose(new V3().fromArray(F.pos), new THREE.Quaternion().fromArray(F.quat), new V3(1, 1, 1)); h.c.matrixAutoUpdate = false; h.c.matrix.copy(rig.matrixWorld.clone().invert().multiply(wm)); h.c.matrixWorldNeedsUpdate = true; h.c.visible = true;
     const it = addItem(type, F.pos[0], F.pos[1], F.pos[2]); grabItem(h, it); h.c.updateMatrixWorld(true); const a = it.mesh.userData.base.getWorldPosition(new V3()), b = it.mesh.userData.tip.getWorldPosition(new V3()), m = it.mesh.userData.muzzle.getWorldPosition(new V3()); return { base: a.toArray(), tip: b.toArray(), muzzle: m.toArray() }; }, fireHeld(side) { const h = hands[side === 'left' ? 0 : 1]; if (!h || !h.held) return null; const n = bullets.length; h.held.cdT = 0; h.held.ammo = 9; tryFire(h.held, h); const B = bullets.slice(n); const q = h.c.getWorldQuaternion(new THREE.Quaternion()); return { ray: new V3(0, 0, -1).applyQuaternion(q).toArray(), barrel: new V3(0, 0, -1).applyQuaternion(h.held.mesh.getWorldQuaternion(new THREE.Quaternion())).toArray(), b: B.map(x => x.dir.toArray()), o: B.map(x => x.origin.toArray()) }; }, previewRoom(name, v) { mode = 'story'; beginPlay(); lvlStats = { deaths: 0, scenes: [] }; loadScene(0, 0); clearLevel(); queue = []; ROOMS2[name](v); state = 'play'; }, ROOMS2, shotFrom(px, py, pz, tx, ty, tz, w = 900, hh = 900) { const c = new THREE.PerspectiveCamera(45, w / hh, 0.05, 60); c.position.set(px, py, pz); c.lookAt(tx, ty, tz); const sz = renderer.getSize(new THREE.Vector2()); renderer.setSize(w, hh, false); renderer.render(scene, c); const u = renderer.domElement.toDataURL(); renderer.setSize(sz.x, sz.y, false); return u; }, get colliders() { return colliders; }, blocked, LEVELS, get curLevel() { return curLevel; }, get queue() { return queue; }, playerHead, V3, get state() { return state; }, camera, rig, get enemies() { return enemies; }, get items() { return items; }, get deskHeld() { return deskHeld; }, get ts() { return ts; }, get scene() { return sceneIdx; }, get level() { return curIdx; }, killAll() { for (const e of enemies) if (e.alive) killEnemy(e, new V3(0, 0, -1)); queue.length = 0; }, grab() { wantGrab = true; }, throw() { wantThrow = true; }, pause() { openPause(); }, aim(x, y, z) { const h = playerHead(); yaw = Math.atan2(-(x - h.x), -(z - h.z)); pitch = Math.atan2(y - h.y, Math.hypot(x - h.x, z - h.z)); }, click() { mouseL = true; mouseLEdge = true; setTimeout(() => mouseL = false, 60); }, ui: { get page() { return uiPage; }, act: uiAct, model: () => uiModel(), startStory, startEndless }, get stats() { return stats; }, get lvlStats() { return lvlStats; }, BODY, settings, get enemyGeo() { return SOLDIERS && SOLDIERS.map(s => ({ name: s.name, verts: s.geo.attributes.position.count, tris: s.geo.index.count / 3 })); }, takePortal() { takePortal(); }, go(i, si) { mode = 'story'; beginPlay(); lvlStats = { deaths: 0, scenes: [] }; loadScene(i, si); }, get bullets() { return bullets; }, setDiff(d) { settings.diff = d; applySettings(); }, get progress() { return progress; }, vrShot(page) { const o = uiOpen, pg = uiPage; uiOpen = true; uiPage = page || uiPage; drawVRMenu(); uiOpen = o; uiPage = pg; return vmCanvas.toDataURL(); }, wristShot() { wristDirty = true; const v = isVR; state === 'play' && (wrist.visible = true); updateWristForce(); return wCanvas.toDataURL(); }, cardShot() { drawVRCard('NIVEAU 1 · LE BAR · SCÈNE 1/3', curLevel ? curLevel.title : 'TEST', curLevel ? curLevel.hint : '', '#111', 0.1); return vrCanvas.toDataURL(); } };
 </script>
