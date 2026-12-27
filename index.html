@@ -128,7 +128,7 @@ const _q = new THREE.Quaternion();
 const SETTINGS_DEF = { diff: 'normal', turn: 'c30', height: 0, markers: true, music: 0.7, sfx: 1 };
 let settings = { ...SETTINGS_DEF }; try { Object.assign(settings, JSON.parse(localStorage.getItem('tfige_set') || '{}')); } catch (e) { }
 delete settings.grip; // ancien réglage manuel des prises (mode Atelier, retiré)
-const BUILD = '27/12 14h27'; // remplacé par la date de construction (tools/build.py)
+const BUILD = '27/12 19h57'; // remplacé par la date de construction (tools/build.py)
 function saveSettings() { try { localStorage.setItem('tfige_set', JSON.stringify(settings)); } catch (e) { } }
 // bul : vitesse des balles ennemies · aim : temps de visée · laser : ligne de visée visible · traj : trajectoires en pointillés
 // pull : prise à distance (VR) · catchR : rayon de rattrapage au vol · hint : indice affiché d'office
@@ -1194,7 +1194,7 @@ function gripPose(h, S, sd, H, GC) {
   it.mesh.position.copy(h.gp.pos);
   const c = h.gp.c, t = GC.trig ? clamp(((H.f[0] || 0) - 0.25) / 0.75, 0, 1) : 1; // index : le long de l'arme, sur la détente quand on tire
   const tt = clamp(H.th, 0, 1); // pouce : levé quand il ne touche pas la manette, refermé au contact de la crosse sinon
-  for (let fi = 0; fi <= 4; fi++) { if (fi === 0) { if (GC.thumb) setThumb(S, c[0][0] * tt, c[0][1] * tt); else setFinger(S, 0, c[0][0] * tt, c[0][1] * tt); } else if (fi === 1 && GC.trig) setFinger(S, 1, Math.min(0.15, c[1][0]) + (c[1][0] - Math.min(0.15, c[1][0])) * t, c[1][1] * t); else setFinger(S, fi, c[fi][0], c[fi][1]); }
+  for (let fi = 0; fi <= 4; fi++) { if (fi === 0) { if (GC.thumb) setThumb(S, c[0][0] - 0.18 * (1 - tt), c[0][1]); /* arme : pouce le long du flanc, légèrement écarté s'il ne touche pas la manette (jamais dans la culasse) */ else setFinger(S, 0, c[0][0] * (0.55 + 0.45 * tt), c[0][1] * tt); } else if (fi === 1 && GC.trig) setFinger(S, 1, Math.min(0.15, c[1][0]) + (c[1][0] - Math.min(0.15, c[1][0])) * t, c[1][1] * t); else setFinger(S, fi, c[fi][0], c[fi][1]); }
 }
 // l'objet tenu est recalé pour que son point de prise soit exactement au creux du poing (doigts majeur, annulaire, auriculaire)
 function fitGrip(h, sd) {
